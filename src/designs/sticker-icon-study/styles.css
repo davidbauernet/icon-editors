@@ -1,0 +1,135 @@
+.sticker-widget {
+  margin-bottom: 18px;
+}
+
+.sticker-widget-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.sticker-widget-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sticker-dial-svg,
+.sticker-graph-svg {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--field);
+  touch-action: none;
+  user-select: none;
+}
+
+.sticker-dial-ring {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.sticker-dial-spoke {
+  stroke: var(--readout);
+  stroke-width: 1.4;
+}
+
+.sticker-dial-spoke.is-active {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.sticker-dial-spoke.is-mirror {
+  stroke: var(--readout);
+  stroke-dasharray: 3 3;
+  opacity: 0.45;
+}
+
+.sticker-dial-spoke.is-fixed {
+  stroke: var(--muted);
+  opacity: 0.6;
+}
+
+.sticker-dial-pin {
+  fill: var(--ui);
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  cursor: grab;
+}
+
+.sticker-dial-pin:active {
+  cursor: grabbing;
+}
+
+.sticker-dial-pin.is-active {
+  fill: var(--accent);
+}
+
+.sticker-dial-pin.is-fixed {
+  fill: var(--muted);
+  stroke: var(--ui);
+  cursor: default;
+}
+
+.sticker-kf-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.sticker-kf-pill {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--field);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.sticker-kf-pill.is-active {
+  border-color: var(--action-bg);
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
+.sticker-lock-btn {
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--field);
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.sticker-lock-btn.is-locked {
+  border-color: var(--action-bg);
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
+.sticker-graph-box {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.sticker-graph-linear {
+  stroke: var(--guide-axis);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.sticker-graph-curve {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}

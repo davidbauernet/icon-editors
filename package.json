@@ -1,0 +1,31 @@
+{
+  "name": "icon-editors",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Parameterized SVG icon editors built with Qwik 2.0 and Qwik Router",
+  "scripts": {
+    "dev": "vite --mode ssr",
+    "dev.debug": "vite --mode ssr --inspect",
+    "build": "qwik build",
+    "build.client": "vite build",
+    "build.preview": "vite build --ssr src/entry.preview.tsx",
+    "build.types": "tsc --incremental --noEmit",
+    "preview": "vite preview --open",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@qwik.dev/core": "^2.0.0-rc.6",
+    "@qwik.dev/router": "^2.0.0-rc.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "happy-dom": "^17.0.0",
+    "typescript": "^5.8.3",
+    "vite": "^8.0.0",
+    "vite-tsconfig-paths": "^5.1.4",
+    "vitest": "^4.0.0"
+  }
+}
