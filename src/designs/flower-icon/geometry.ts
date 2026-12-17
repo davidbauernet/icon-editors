@@ -23,7 +23,7 @@ export interface ProfileTransition {
   points: Point2D[];
 }
 
-export interface StickerIconParams {
+export interface FlowerIconParams {
   appearance: 'filled' | 'outlined' | 'outerEdge';
   color: string;
   lineWeight: number;
@@ -167,7 +167,7 @@ export function petalCurves(
 export function isAxialEven({
   numPetals,
   evenAlignment,
-}: Pick<StickerIconParams, 'numPetals' | 'evenAlignment'>): boolean {
+}: Pick<FlowerIconParams, 'numPetals' | 'evenAlignment'>): boolean {
   return numPetals % 2 === 0 && evenAlignment === 'axial';
 }
 
@@ -310,7 +310,7 @@ export function currentPetalBearings({
   evenAlignment,
   angleDistribution,
 }: Pick<
-  StickerIconParams,
+  FlowerIconParams,
   'numPetals' | 'evenAlignment' | 'angleDistribution'
 >): number[] {
   const axial = numPetals % 2 === 0 && evenAlignment === 'axial';
@@ -347,7 +347,7 @@ export function currentPetalBearings({
   return fitBearingsToSpread(numPetals, sampled, base, false);
 }
 
-export function currentPetalAngles(p: StickerIconParams): number[] {
+export function currentPetalAngles(p: FlowerIconParams): number[] {
   const angles = currentPetalBearings(p).map(
     (bearing) => uprightAngle - (bearing * Math.PI) / 180
   );
@@ -425,7 +425,7 @@ export function sampleTransitionCurve(curve: CubicCurve[], x: number): number {
 
 export function transitionBlend(
   angleProgress: number,
-  { profileTransition }: Pick<StickerIconParams, 'profileTransition'>
+  { profileTransition }: Pick<FlowerIconParams, 'profileTransition'>
 ): number {
   if (angleProgress <= 0) return 0;
   if (angleProgress >= 1) return 1;
@@ -441,7 +441,7 @@ export function transitionBlend(
 }
 
 export function profileAtProgress(
-  p: StickerIconParams,
+  p: FlowerIconParams,
   progress: number
 ): Omit<ProfileKeyframe, 't'> {
   const u = transitionBlend(progress, p);
@@ -470,7 +470,7 @@ export function profileAtProgress(
   return result;
 }
 
-export function unplacedPetals(p: StickerIconParams): PetalCurves[] {
+export function unplacedPetals(p: FlowerIconParams): PetalCurves[] {
   const angles = currentPetalAngles(p);
   const progresses = petalProgress(angles);
   return angles.map((angle, index) =>
@@ -479,7 +479,7 @@ export function unplacedPetals(p: StickerIconParams): PetalCurves[] {
 }
 
 export function canvasPaintLimit(
-  p: Pick<StickerIconParams, 'cornerJoin'>
+  p: Pick<FlowerIconParams, 'cornerJoin'>
 ): number {
   return canvasHalf - (p.cornerJoin === 'miter' ? 0.125 : 1e-6);
 }
@@ -512,7 +512,7 @@ export function paintedFanBounds(
   {
     lineWeight,
     cornerJoin,
-  }: Pick<StickerIconParams, 'lineWeight' | 'cornerJoin'>
+  }: Pick<FlowerIconParams, 'lineWeight' | 'cornerJoin'>
 ) {
   const curves = petals.flat();
   const xValues = curves.flatMap((curve) =>
@@ -550,7 +550,7 @@ export function paintedFanBounds(
   return { width: 2 * right, height: bottom - top, bottom };
 }
 
-export function placedPetals(p: StickerIconParams): PetalCurves[] {
+export function placedPetals(p: FlowerIconParams): PetalCurves[] {
   const petals = unplacedPetals(p);
   const baseY = canvasPaintLimit(p) - paintedFanBounds(petals, p).bottom;
   const axial = isAxialEven(p);
@@ -566,7 +566,7 @@ export function placedPetals(p: StickerIconParams): PetalCurves[] {
   });
 }
 
-export function fanFits(p: StickerIconParams): boolean {
+export function fanFits(p: FlowerIconParams): boolean {
   const { width, height } = paintedFanBounds(unplacedPetals(p), p);
   const available = 2 * canvasPaintLimit(p);
   return width <= available && height <= available;
@@ -625,7 +625,7 @@ export function lockedChannelRange(
 }
 
 export function keyframeLengthLimits(
-  p: StickerIconParams,
+  p: FlowerIconParams,
   kfIndex: number,
   lockedRef?: number[]
 ): [number, number] {
@@ -656,7 +656,7 @@ export function keyframeLengthLimits(
 }
 
 export function fitLockedPetalLengths(
-  p: StickerIconParams,
+  p: FlowerIconParams,
   lockedRef: number[]
 ): boolean {
   if (fanFits(p)) return true;
@@ -687,7 +687,7 @@ export function fitLockedPetalLengths(
   return true;
 }
 
-export function fitPetalLengths(p: StickerIconParams): void {
+export function fitPetalLengths(p: FlowerIconParams): void {
   if (fanFits(p)) return;
   const { min, step } = petalLengthRange;
   const along = (length: number, fraction: number) =>
@@ -762,7 +762,7 @@ export function splitCubic(
 
 export function petalPath(
   curves: PetalCurves,
-  cornerJoin: StickerIconParams['cornerJoin']
+  cornerJoin: FlowerIconParams['cornerJoin']
 ): string {
   const spans =
     cornerJoin === 'round'
@@ -787,7 +787,7 @@ export function petalPaint({
   lineWeight,
   cornerJoin,
 }: Pick<
-  StickerIconParams,
+  FlowerIconParams,
   'appearance' | 'color' | 'lineWeight' | 'cornerJoin'
 >): Record<string, string | number> {
   return {

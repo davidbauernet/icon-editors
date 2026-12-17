@@ -100,8 +100,6 @@ export interface IconDesign<TParams = any, TExtra = any> {
   draw: (svg: SvgNodeBuilder, values: TParams) => void;
   /** Optional construction guides rendered only in the preview stage */
   drawGuides?: (layer: SvgNodeBuilder, values: TParams) => void;
-  /** Optional legacy metadata IDs accepted when importing SVGs (e.g. after a rename) */
-  legacyMetadataIds?: string[];
   /** Optional randomizer for all parameters */
   randomize?: () => TParams;
   /** Optional highlighted pair preview overlay rendered between artwork and guides */
@@ -117,8 +115,6 @@ export interface IconDesign<TParams = any, TExtra = any> {
   getFooterCaption?: (values: TParams) => string | null;
   /** Optional collapsible section readout (e.g. bag-icon Handle construction) */
   getSectionExtra?: (extraId: string, values: TParams) => SectionExtraInfo | null;
-  /** Optional legacy SVG parser fallback when `<metadata>` is absent (e.g. bag-icon) */
-  parseLegacySvg?: (svgSource: string) => TParams | null;
   /** Optional custom settings validator override for complex parameters */
   validateCustom?: (saved: ParamRecord) => TParams;
 }

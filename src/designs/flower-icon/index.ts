@@ -21,10 +21,8 @@ import {
   type Point2D,
   type ProfileKeyframe,
   type ProfileTransition,
-  type StickerIconParams,
+  type FlowerIconParams,
 } from './geometry';
-
-export type FlowerIconParams = StickerIconParams;
 
 export interface FlowerExtraState {
   lockedProfileRatios: Record<string, number[]>;
@@ -203,7 +201,6 @@ function randomizeFlower(): FlowerIconParams {
 
 export const flowerIconDesign: IconDesign<FlowerIconParams, FlowerExtraState> = {
   id: 'flower-icon',
-  legacyMetadataIds: ['sticker-icon-study-parameters'],
   title: 'Flower icon',
   shortTitle: 'Flower',
   description: 'Adjust the petals and export the flower as an SVG.',

@@ -14,12 +14,12 @@ import {
   transitionPchipCurve,
   type Point2D,
   type ProfileTransition,
-  type StickerIconParams,
+  type FlowerIconParams,
 } from '../geometry';
 import { domSvgNode } from './domSvg';
 
 export interface TransitionGraphProps {
-  values: StickerIconParams;
+  values: FlowerIconParams;
   highlightedPair: number | null;
   onChange$: QRL<(next: ProfileTransition, tag?: string) => void>;
   onHighlightPair$: QRL<(pairIndex: number | null) => void>;
@@ -67,7 +67,7 @@ function drawTransitionTicks(
 }
 
 interface TransitionController {
-  update: (nextValues: StickerIconParams, nextHighlight: number | null) => void;
+  update: (nextValues: FlowerIconParams, nextHighlight: number | null) => void;
   destroy: () => void;
 }
 
@@ -99,7 +99,7 @@ export const TransitionGraph = component$<TransitionGraphProps>(
         roundNumber(((100 - topPercent) * plotHeight) / 100);
       const snapThreshold = 2.5;
 
-      let latestValues: StickerIconParams = values;
+      let latestValues: FlowerIconParams = values;
       let latestHighlight: number | null = highlightedPair;
       let displayedCount: string | undefined;
       let displayedPositions: number[] = [];
@@ -114,7 +114,7 @@ export const TransitionGraph = component$<TransitionGraphProps>(
           }
         | undefined;
 
-      function show(p: StickerIconParams) {
+      function show(p: FlowerIconParams) {
         const count = p.numPetals;
         const bearings = currentPetalBearings(p);
         const baseBearing = bearings.at(-1)!;

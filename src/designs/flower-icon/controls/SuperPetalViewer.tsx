@@ -13,17 +13,17 @@ import {
   petalCurves,
   profileAtProgress,
   uprightAngle,
-  type StickerIconParams,
+  type FlowerIconParams,
 } from '../geometry';
 
 export interface SuperPetalViewerProps {
-  values: StickerIconParams;
+  values: FlowerIconParams;
   highlightedPair: number | null;
   onHighlightPair$: QRL<(pairIndex: number | null) => void>;
 }
 
 interface SuperPetalController {
-  update: (nextValues: StickerIconParams, nextHighlight: number | null) => void;
+  update: (nextValues: FlowerIconParams, nextHighlight: number | null) => void;
   destroy: () => void;
 }
 
@@ -53,7 +53,7 @@ export const SuperPetalViewer = component$<SuperPetalViewerProps>(
       let drag: { pointerId: number; x: number; y: number } | undefined;
       let isHovering = false;
       let isVisible = true;
-      let lastSettings: StickerIconParams = values;
+      let lastSettings: FlowerIconParams = values;
       let lastHighlight: number | null = highlightedPair;
       let lastSlices: Array<{
         pts: Array<[number, number, number]>;
@@ -85,7 +85,7 @@ export const SuperPetalViewer = component$<SuperPetalViewerProps>(
       }
 
       function samplePetalRing(
-        p: StickerIconParams,
+        p: FlowerIconParams,
         bearing: number,
         baseBearing: number,
         sweepRadius: number,

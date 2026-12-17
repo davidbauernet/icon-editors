@@ -136,28 +136,16 @@ function normalizeSvgMarkup(markup: string): string {
 
 export function parseSvgSettings(design: IconDesign, code: string): ParamRecord {
   const trimmed = code.trim();
-  const allowedIds = [
-    `${design.id}-parameters`,
-    ...(design.legacyMetadataIds ?? []),
-  ];
-  const idPattern = allowedIds
-    .map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join('|');
+  const metadataId = `${design.id}-parameters`;
 
   // Match <metadata id="...">...</metadata>
   const metaRegex = new RegExp(
-    `<metadata\\b[^>]*\\bid=["'](?:${idPattern})["'][^>]*>([\\s\\S]*?)<\\/metadata>`,
+    `<metadata\\b[^>]*\\bid=["']${metadataId}["'][^>]*>([\\s\\S]*?)<\\/metadata>`,
     'i'
   );
   const match = trimmed.match(metaRegex);
 
   if (!match) {
-    if (design.parseLegacySvg) {
-      const legacy = design.parseLegacySvg(trimmed);
-      if (legacy) {
-        return validateSettings(design, legacy);
-      }
-    }
     throw new Error(`This SVG does not contain ${design.title} parameters.`);
   }
 

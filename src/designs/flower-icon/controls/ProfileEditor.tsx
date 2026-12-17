@@ -26,12 +26,12 @@ import {
   uprightAngle,
   type ProfileChannelDef,
   type ProfileKeyframe,
-  type StickerIconParams,
+  type FlowerIconParams,
 } from '../geometry';
 import { domSvgNode } from './domSvg';
 
 export interface ProfileEditorProps {
-  values: StickerIconParams;
+  values: FlowerIconParams;
   lockedRatios: Record<string, number[]>;
   onChangeKeyframes$: QRL<(next: ProfileKeyframe[], tag?: string) => void>;
   onChangeLocks$: QRL<(nextLocks: Record<string, number[]>) => void>;
@@ -39,7 +39,7 @@ export interface ProfileEditorProps {
 
 interface ProfileVisualController {
   update: (
-    nextValues: StickerIconParams,
+    nextValues: FlowerIconParams,
     nextLocked: Record<string, number[]>,
     nextActiveIndex: number
   ) => void;
@@ -184,7 +184,7 @@ export const ProfileEditor = component$<ProfileEditorProps>(
       const snapAngles = [0, 45, 90];
       const snapThreshold = 2.5;
 
-      let latestValues: StickerIconParams = values;
+      let latestValues: FlowerIconParams = values;
       let latestLocked: Record<string, number[]> = lockedRatios;
       let latestIdx = safeIdx;
 
@@ -202,7 +202,7 @@ export const ProfileEditor = component$<ProfileEditorProps>(
             grip: string;
             side: number;
             idx: number;
-            startSettings: StickerIconParams;
+            startSettings: FlowerIconParams;
             clientX: number;
             clientY: number;
             viewBox: ViewBoxRect;
@@ -215,7 +215,7 @@ export const ProfileEditor = component$<ProfileEditorProps>(
         | undefined;
 
       function channelBounds(
-        p: StickerIconParams,
+        p: FlowerIconParams,
         kfIndex: number,
         channel: ProfileChannelDef
       ): [number, number] {
@@ -230,7 +230,7 @@ export const ProfileEditor = component$<ProfileEditorProps>(
         return lockedChannelRange(channel, kfIndex, validRef);
       }
 
-      function drawTimeline(p: StickerIconParams, idx: number) {
+      function drawTimeline(p: FlowerIconParams, idx: number) {
         const curKfs = p.profileKeyframes;
         const curBearings = currentPetalBearings(p);
         const curBase = curBearings.at(-1)!;
@@ -272,7 +272,7 @@ export const ProfileEditor = component$<ProfileEditorProps>(
       }
 
       function computeViewBox(
-        p: StickerIconParams,
+        p: FlowerIconParams,
         idx: number,
         activeCurves: ReturnType<typeof petalCurves>,
         neighborCurvesList: Array<ReturnType<typeof petalCurves>>
@@ -308,7 +308,7 @@ export const ProfileEditor = component$<ProfileEditorProps>(
         };
       }
 
-      function drawVisual(p: StickerIconParams, idx: number) {
+      function drawVisual(p: FlowerIconParams, idx: number) {
         const curKfs = p.profileKeyframes;
         const clampedIdx = Math.max(0, Math.min(curKfs.length - 1, idx));
         const activeData = curKfs[clampedIdx];

@@ -22,12 +22,12 @@ import {
   svgPoint,
   unplacedPetals,
   type AngleDistribution,
-  type StickerIconParams,
+  type FlowerIconParams,
 } from '../geometry';
 import { domSvgNode } from './domSvg';
 
 export interface AngleDialProps {
-  values: StickerIconParams;
+  values: FlowerIconParams;
   highlightedPair: number | null;
   onChange$: QRL<(next: AngleDistribution, tag?: string) => void>;
   onHighlightPair$: QRL<(pairIndex: number | null) => void>;
@@ -105,7 +105,7 @@ function fitAngleDial(dial: SVGSVGElement): number {
 }
 
 interface AngleDialController {
-  update: (nextValues: StickerIconParams, nextHighlight: number | null) => void;
+  update: (nextValues: FlowerIconParams, nextHighlight: number | null) => void;
   destroy: () => void;
 }
 
@@ -133,19 +133,19 @@ export const AngleDial = component$<AngleDialProps>(
       const spaceFanButton = host.querySelector('#space-fan-petals') as HTMLButtonElement;
       const spaceAllButton = host.querySelector('#space-all-petals') as HTMLButtonElement;
 
-      let latestValues: StickerIconParams = values;
+      let latestValues: FlowerIconParams = values;
       let latestHighlight: number | null = highlightedPair;
       let displayedCount: number | undefined;
       let displayedMode: boolean | undefined;
       let displayedBearings: number[] = [];
-      let displayedSettings: StickerIconParams | undefined;
+      let displayedSettings: FlowerIconParams | undefined;
       let displayedRadius = 154;
       let selectedPairs = new Set<number>([0]);
       let primaryPair = 0;
 
       interface DragState {
         id: number;
-        settings: StickerIconParams;
+        settings: FlowerIconParams;
         index: number;
         side: number;
         bearings: number[];
@@ -272,7 +272,7 @@ export const AngleDial = component$<AngleDialProps>(
         else if (movableCount > 0) pair.value = String(primaryPair);
       }
 
-      function showBearings(settings: StickerIconParams) {
+      function showBearings(settings: FlowerIconParams) {
         const count = settings.numPetals;
         const axial = isAxialEven(settings);
         const bearings = currentPetalBearings(settings);

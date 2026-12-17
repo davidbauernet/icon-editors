@@ -100,7 +100,7 @@ describe('editor-specific geometry and edge cases', () => {
     expect(extra?.measurements).toHaveLength(2);
   });
 
-  it('flower-icon: supports outerEdge silhouette tracing, axial petals, randomize, and legacy metadata import', () => {
+  it('flower-icon: supports outerEdge silhouette tracing, axial petals, and randomize', () => {
     const defaults = getDefaults(flowerIconDesign);
     const outerEdge = validateSettings(flowerIconDesign, {
       ...defaults,
@@ -112,13 +112,6 @@ describe('editor-specific geometry and edge cases', () => {
     const svg = buildExportSvg(flowerIconDesign, outerEdge);
     expect(svg).toContain('<path d="M ');
     expect(importSettingsFromText(flowerIconDesign, svg)).toEqual(outerEdge);
-
-    // Backward-compatible import of SVGs exported under the previous id
-    const legacySvg = svg.replace(
-      'id="flower-icon-parameters"',
-      'id="sticker-icon-study-parameters"'
-    );
-    expect(importSettingsFromText(flowerIconDesign, legacySvg)).toEqual(outerEdge);
 
     // Randomizer produces valid, round-trippable parameters
     const randomized = flowerIconDesign.randomize!();

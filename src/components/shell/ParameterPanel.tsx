@@ -4,7 +4,7 @@ import { AngleDial } from '~/designs/flower-icon/controls/AngleDial';
 import { ProfileEditor } from '~/designs/flower-icon/controls/ProfileEditor';
 import { SuperPetalViewer } from '~/designs/flower-icon/controls/SuperPetalViewer';
 import { TransitionGraph } from '~/designs/flower-icon/controls/TransitionGraph';
-import type { StickerIconParams } from '~/designs/flower-icon/geometry';
+import type { FlowerIconParams } from '~/designs/flower-icon/geometry';
 import '~/designs/flower-icon/styles.css';
 import { computeBounds } from '~/lib/io';
 import type {
@@ -204,7 +204,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
               onMouseLeave$={() => onHoverHelp$(null)}
             >
               <AngleDial
-                values={values as StickerIconParams}
+                values={values as FlowerIconParams}
                 highlightedPair={highlightedPair}
                 onChange$={(next, tag) => onChangeParam$(paramKey, next, tag)}
                 onHighlightPair$={onHighlightPair$}
@@ -220,7 +220,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
               onMouseLeave$={() => onHoverHelp$(null)}
             >
               <ProfileEditor
-                values={values as StickerIconParams}
+                values={values as FlowerIconParams}
                 lockedRatios={(extraState.lockedProfileRatios ?? {}) as Record<string, number[]>}
                 onChangeKeyframes$={(next, tag) =>
                   onChangeParam$(paramKey, next, tag)
@@ -240,7 +240,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
               onMouseLeave$={() => onHoverHelp$(null)}
             >
               <TransitionGraph
-                values={values as StickerIconParams}
+                values={values as FlowerIconParams}
                 highlightedPair={highlightedPair}
                 onChange$={(next, tag) => onChangeParam$(paramKey, next, tag)}
                 onHighlightPair$={onHighlightPair$}
@@ -268,7 +268,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
               onMouseLeave$={() => onHoverHelp$(null)}
             >
               <SuperPetalViewer
-                values={values as StickerIconParams}
+                values={values as FlowerIconParams}
                 highlightedPair={highlightedPair}
                 onHighlightPair$={onHighlightPair$}
               />
