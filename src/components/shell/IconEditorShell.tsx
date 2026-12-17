@@ -413,7 +413,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
           <p class="description">{design.description}</p>
 
           <ParameterPanel
-            design={design}
+            designId={designId}
             values={state.values}
             extraState={state.extra}
             limits={limits}

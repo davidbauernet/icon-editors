@@ -1,4 +1,5 @@
 import { component$, type QRL } from '@qwik.dev/core';
+import { getDesign } from '~/designs';
 import { AngleDial } from '~/designs/sticker-icon-study/controls/AngleDial';
 import { ProfileEditor } from '~/designs/sticker-icon-study/controls/ProfileEditor';
 import { TransitionGraph } from '~/designs/sticker-icon-study/controls/TransitionGraph';
@@ -6,7 +7,6 @@ import type { StickerIconParams } from '~/designs/sticker-icon-study/geometry';
 import '~/designs/sticker-icon-study/styles.css';
 import { computeBounds } from '~/lib/io';
 import type {
-  IconDesign,
   LimitsMap,
   NumberParameter,
   ParamRecord,
@@ -15,7 +15,7 @@ import type {
 } from '~/lib/types';
 
 export interface ParameterPanelProps {
-  design: IconDesign;
+  designId: string;
   values: ParamRecord;
   extraState: ParamRecord;
   limits: LimitsMap;
@@ -36,7 +36,7 @@ function formatNumberInput(value: number, step: number): string {
 
 export const ParameterPanel = component$<ParameterPanelProps>(
   ({
-    design,
+    designId,
     values,
     extraState,
     limits,
@@ -44,22 +44,26 @@ export const ParameterPanel = component$<ParameterPanelProps>(
     onUpdateExtra$,
     onHoverHelp$,
   }) => {
+    const design = getDesign(designId);
+    if (!design) return null;
+
     const renderNumber = (param: NumberParameter) => {
+      const paramKey = param.key;
       const { min, max } = computeBounds(param, limits);
-      const current = Number(values[param.key]);
+      const current = Number(values[paramKey]);
       const disabled = min >= max;
 
       return (
         <div
-          key={param.key}
+          key={paramKey}
           class="control"
-          onMouseEnter$={() => onHoverHelp$(param.key)}
+          onMouseEnter$={() => onHoverHelp$(paramKey)}
           onMouseLeave$={() => onHoverHelp$(null)}
-          onFocusIn$={() => onHoverHelp$(param.key)}
+          onFocusIn$={() => onHoverHelp$(paramKey)}
           onFocusOut$={() => onHoverHelp$(null)}
         >
           <div class="control-top">
-            <label for={`param-${param.key}`}>{param.label}</label>
+            <label for={`param-${paramKey}`}>{param.label}</label>
             {param.readoutOnly ? (
               <span class="control-readout">
                 {param.formatReadout
@@ -69,7 +73,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
             ) : (
               <div class="number">
                 <input
-                  id={`param-${param.key}-num`}
+                  id={`param-${paramKey}-num`}
                   type="number"
                   min={min}
                   max={max}
@@ -81,7 +85,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
                     const num = Number(el.value);
                     if (!Number.isFinite(num)) return;
                     if (num < min - 1e-8 || num > max + 1e-8) return;
-                    onChangeParam$(param.key, num, param.key);
+                    onChangeParam$(paramKey, num, paramKey);
                   }}
                 />
                 {param.unit && <span aria-hidden="true">{param.unit}</span>}
@@ -89,7 +93,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
             )}
           </div>
           <input
-            id={`param-${param.key}`}
+            id={`param-${paramKey}`}
             type="range"
             min={min}
             max={max}
@@ -99,7 +103,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
             onInput$={(_, el) => {
               const num = Number(el.value);
               if (Number.isFinite(num)) {
-                onChangeParam$(param.key, num, param.key);
+                onChangeParam$(paramKey, num, paramKey);
               }
             }}
           />
@@ -113,17 +117,19 @@ export const ParameterPanel = component$<ParameterPanelProps>(
         return renderNumber(param);
       }
 
+      const paramKey = param.key;
+
       if (param.type === 'choice') {
         const disabled = param.isDisabled ? param.isDisabled(values) : false;
-        const current = String(values[param.key]);
+        const current = String(values[paramKey]);
         return (
           <div
-            key={param.key}
+            key={paramKey}
             class={param.hideLabel ? 'option-group' : 'option-group option-row'}
             role="radiogroup"
             aria-label={param.label}
             aria-disabled={disabled ? 'true' : undefined}
-            onMouseEnter$={() => onHoverHelp$(param.key)}
+            onMouseEnter$={() => onHoverHelp$(paramKey)}
             onMouseLeave$={() => onHoverHelp$(null)}
           >
             {!param.hideLabel && <span>{param.label}</span>}
@@ -132,12 +138,12 @@ export const ParameterPanel = component$<ParameterPanelProps>(
                 <label key={val}>
                   <input
                     type="radio"
-                    name={`choice-${design.id}-${param.key}`}
+                    name={`choice-${designId}-${paramKey}`}
                     value={val}
                     checked={current === val}
                     disabled={disabled}
                     onChange$={() => {
-                      if (!disabled) onChangeParam$(param.key, val);
+                      if (!disabled) onChangeParam$(paramKey, val);
                     }}
                   />
                   <span>{label}</span>
@@ -151,16 +157,16 @@ export const ParameterPanel = component$<ParameterPanelProps>(
       if (param.type === 'color') {
         return (
           <label
-            key={param.key}
+            key={paramKey}
             class="color-control option-group"
-            onMouseEnter$={() => onHoverHelp$(param.key)}
+            onMouseEnter$={() => onHoverHelp$(paramKey)}
             onMouseLeave$={() => onHoverHelp$(null)}
           >
             <span>{param.label}</span>
             <input
               type="color"
-              value={String(values[param.key])}
-              onInput$={(_, el) => onChangeParam$(param.key, el.value, param.key)}
+              value={String(values[paramKey])}
+              onInput$={(_, el) => onChangeParam$(paramKey, el.value, paramKey)}
             />
           </label>
         );
@@ -169,16 +175,16 @@ export const ParameterPanel = component$<ParameterPanelProps>(
       if (param.type === 'checkbox') {
         return (
           <label
-            key={param.key}
+            key={paramKey}
             class="checkbox-control"
-            onMouseEnter$={() => onHoverHelp$(param.key)}
+            onMouseEnter$={() => onHoverHelp$(paramKey)}
             onMouseLeave$={() => onHoverHelp$(null)}
           >
             <span>{param.label}</span>
             <input
               type="checkbox"
-              checked={Boolean(values[param.key])}
-              onChange$={(_, el) => onChangeParam$(param.key, el.checked)}
+              checked={Boolean(values[paramKey])}
+              onChange$={(_, el) => onChangeParam$(paramKey, el.checked)}
             />
           </label>
         );
@@ -188,13 +194,13 @@ export const ParameterPanel = component$<ParameterPanelProps>(
         if (param.widget === 'sticker-angle-dial') {
           return (
             <div
-              key={param.key}
-              onMouseEnter$={() => onHoverHelp$(param.key)}
+              key={paramKey}
+              onMouseEnter$={() => onHoverHelp$(paramKey)}
               onMouseLeave$={() => onHoverHelp$(null)}
             >
               <AngleDial
                 values={values as StickerIconParams}
-                onChange$={(next, tag) => onChangeParam$(param.key, next, tag)}
+                onChange$={(next, tag) => onChangeParam$(paramKey, next, tag)}
               />
             </div>
           );
@@ -202,15 +208,15 @@ export const ParameterPanel = component$<ParameterPanelProps>(
         if (param.widget === 'sticker-profile-editor') {
           return (
             <div
-              key={param.key}
-              onMouseEnter$={() => onHoverHelp$(param.key)}
+              key={paramKey}
+              onMouseEnter$={() => onHoverHelp$(paramKey)}
               onMouseLeave$={() => onHoverHelp$(null)}
             >
               <ProfileEditor
                 values={values as StickerIconParams}
                 lockedRatios={(extraState.lockedProfileRatios ?? {}) as Record<string, number[]>}
                 onChangeKeyframes$={(next, tag) =>
-                  onChangeParam$(param.key, next, tag)
+                  onChangeParam$(paramKey, next, tag)
                 }
                 onChangeLocks$={(nextLocks) =>
                   onUpdateExtra$({ ...extraState, lockedProfileRatios: nextLocks })
@@ -222,13 +228,13 @@ export const ParameterPanel = component$<ParameterPanelProps>(
         if (param.widget === 'sticker-transition-graph') {
           return (
             <div
-              key={param.key}
-              onMouseEnter$={() => onHoverHelp$(param.key)}
+              key={paramKey}
+              onMouseEnter$={() => onHoverHelp$(paramKey)}
               onMouseLeave$={() => onHoverHelp$(null)}
             >
               <TransitionGraph
                 values={values as StickerIconParams}
-                onChange$={(next, tag) => onChangeParam$(param.key, next, tag)}
+                onChange$={(next, tag) => onChangeParam$(paramKey, next, tag)}
               />
             </div>
           );
