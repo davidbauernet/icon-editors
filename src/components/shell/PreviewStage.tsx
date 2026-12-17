@@ -14,7 +14,7 @@ export interface PreviewStageProps {
   guidesMarkup: string;
   showGuides: boolean;
   onToggleGuides$: QRL<(checked: boolean) => void>;
-  onHoverHelp$: QRL<(key: string | null) => void>;
+  onHoverHelp$: QRL<(key: string, active?: boolean) => void>;
 }
 
 const ZOOM_PRESETS = [100, 125, 150, 200, 300, 400];
@@ -77,7 +77,7 @@ export const PreviewStage = component$<PreviewStageProps>(
           <label
             class="select-control"
             onMouseEnter$={() => onHoverHelp$('zoom')}
-            onMouseLeave$={() => onHoverHelp$(null)}
+            onMouseLeave$={() => onHoverHelp$('zoom', false)}
           >
             <span>Zoom</span>
             <select
@@ -195,7 +195,7 @@ export const PreviewStage = component$<PreviewStageProps>(
         <label
           class="guide-toggle"
           onMouseEnter$={() => onHoverHelp$('guides')}
-          onMouseLeave$={() => onHoverHelp$(null)}
+          onMouseLeave$={() => onHoverHelp$('guides', false)}
         >
           <input
             type="checkbox"

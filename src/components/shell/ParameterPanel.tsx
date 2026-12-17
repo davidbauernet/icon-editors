@@ -27,7 +27,7 @@ export interface ParameterPanelProps {
   onBatchChange$: QRL<(changes: ParamRecord, historyTag?: string) => void>;
   onUpdateExtra$: QRL<(nextExtra: ParamRecord) => void>;
   onHighlightPair$: QRL<(pairIndex: number | null) => void>;
-  onHoverHelp$: QRL<(key: string | null) => void>;
+  onHoverHelp$: QRL<(key: string, active?: boolean) => void>;
 }
 
 function formatNumberInput(value: number, step: number): string {
@@ -66,9 +66,11 @@ export const ParameterPanel = component$<ParameterPanelProps>(
           key={paramKey}
           class={{ control: true, 'is-disabled': disabled }}
           onMouseEnter$={() => onHoverHelp$(paramKey)}
-          onMouseLeave$={() => onHoverHelp$(null)}
+          onMouseLeave$={() => onHoverHelp$(paramKey, false)}
           onFocusIn$={() => onHoverHelp$(paramKey)}
-          onFocusOut$={() => onHoverHelp$(null)}
+          onFocusOut$={(event, el) => {
+            if (!el.contains(event.relatedTarget as Node | null)) onHoverHelp$(paramKey, false);
+          }}
         >
           <div class="control-top">
             <label for={`param-${paramKey}`}>{param.label}</label>
@@ -154,7 +156,11 @@ export const ParameterPanel = component$<ParameterPanelProps>(
             aria-describedby={param.hint ? hintId : undefined}
             aria-disabled={disabled ? 'true' : undefined}
             onMouseEnter$={() => onHoverHelp$(paramKey)}
-            onMouseLeave$={() => onHoverHelp$(null)}
+            onMouseLeave$={() => onHoverHelp$(paramKey, false)}
+            onFocusIn$={() => onHoverHelp$(paramKey)}
+            onFocusOut$={(event, el) => {
+              if (!el.contains(event.relatedTarget as Node | null)) onHoverHelp$(paramKey, false);
+            }}
           >
             {!param.hideLabel && <span>{param.label}</span>}
             <div class="segmented-control">
@@ -185,7 +191,9 @@ export const ParameterPanel = component$<ParameterPanelProps>(
             key={paramKey}
             class="color-control option-group"
             onMouseEnter$={() => onHoverHelp$(paramKey)}
-            onMouseLeave$={() => onHoverHelp$(null)}
+            onMouseLeave$={() => onHoverHelp$(paramKey, false)}
+            onFocusIn$={() => onHoverHelp$(paramKey)}
+            onFocusOut$={() => onHoverHelp$(paramKey, false)}
           >
             <span>{param.label}</span>
             <input
@@ -203,7 +211,9 @@ export const ParameterPanel = component$<ParameterPanelProps>(
             key={paramKey}
             class="checkbox-control"
             onMouseEnter$={() => onHoverHelp$(paramKey)}
-            onMouseLeave$={() => onHoverHelp$(null)}
+            onMouseLeave$={() => onHoverHelp$(paramKey, false)}
+            onFocusIn$={() => onHoverHelp$(paramKey)}
+            onFocusOut$={() => onHoverHelp$(paramKey, false)}
           >
             <span>{param.label}</span>
             <input
@@ -221,7 +231,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
             <div
               key={paramKey}
               onMouseEnter$={() => onHoverHelp$(paramKey)}
-              onMouseLeave$={() => onHoverHelp$(null)}
+              onMouseLeave$={() => onHoverHelp$(paramKey, false)}
             >
               <AngleDial
                 snapBypass={snapBypass}
@@ -238,7 +248,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
             <div
               key={paramKey}
               onMouseEnter$={() => onHoverHelp$(paramKey)}
-              onMouseLeave$={() => onHoverHelp$(null)}
+              onMouseLeave$={() => onHoverHelp$(paramKey, false)}
             >
               <ProfileEditor
                 snapBypass={snapBypass}
@@ -259,7 +269,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
             <div
               key={paramKey}
               onMouseEnter$={() => onHoverHelp$(paramKey)}
-              onMouseLeave$={() => onHoverHelp$(null)}
+              onMouseLeave$={() => onHoverHelp$(paramKey, false)}
             >
               <TransitionGraph
                 snapBypass={snapBypass}
@@ -288,7 +298,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
           {section.widget === 'flower-super-petal' ? (
             <div
               onMouseEnter$={() => onHoverHelp$('superPetal')}
-              onMouseLeave$={() => onHoverHelp$(null)}
+              onMouseLeave$={() => onHoverHelp$('superPetal', false)}
             >
               <SuperPetalViewer
                 values={values as FlowerIconParams}

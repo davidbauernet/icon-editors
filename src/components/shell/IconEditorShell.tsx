@@ -173,6 +173,14 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
     saveDesignValues(designId, next);
   });
 
+  const handleHoverHelp = $((key: string, active = true) => {
+    if (active) {
+      state.activeHelp = key;
+    } else if (state.activeHelp === key) {
+      state.activeHelp = null;
+    }
+  });
+
   const handleChangeParam = $((key: string, value: unknown, historyTag?: string) => {
     applyChanges({ [key]: value }, historyTag);
   });
@@ -358,6 +366,9 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
   const artworkMarkup = buildArtworkInnerMarkup(design, state.values);
   const guidesMarkup = buildGuidesMarkup(design, state.values);
   const exportSvg = buildExportSvg(design, state.values);
+  const activeParameter = state.activeHelp
+    ? getAllParameters(design).find((param) => param.key === state.activeHelp)
+    : undefined;
 
   let highlightMarkup = '';
   let highlightOpacity = 0.22;
@@ -377,6 +388,12 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
       highlightOpacity = info.opacity;
     }
   }
+  if (!highlightMarkup && design.drawParameterHighlight && activeParameter) {
+    const layer = svgNode('g');
+    design.drawParameterHighlight(layer, state.values, activeParameter.key);
+    highlightMarkup = serializeChildren(layer);
+    highlightOpacity = 1;
+  }
 
   const currentKey = JSON.stringify(state.values);
   const renderedSnapshots: RenderedSnapshot[] = state.snapshots.map((snap) => ({
@@ -395,9 +412,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
     if (STATIC_HELP[state.activeHelp]) {
       footerText = STATIC_HELP[state.activeHelp];
     } else {
-      const param = getAllParameters(design).find(
-        (p) => p.key === state.activeHelp
-      );
+      const param = activeParameter;
       if (param) {
         if (param.type === 'number' && !param.isDisabled?.(state.values)) {
           const { min, max } = computeBounds(param, limits);
@@ -425,9 +440,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
           onToggleGuides$={(checked) => {
             state.showGuides = checked;
           }}
-          onHoverHelp$={(key) => {
-            state.activeHelp = key;
-          }}
+          onHoverHelp$={handleHoverHelp}
         />
         <SnapshotStrip
           snapshots={renderedSnapshots}
@@ -488,9 +501,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
             onHighlightPair$={(pairIndex) => {
               state.highlightedPair = pairIndex;
             }}
-            onHoverHelp$={(key) => {
-              state.activeHelp = key;
-            }}
+            onHoverHelp$={handleHoverHelp}
           />
 
           <div class="actions">
