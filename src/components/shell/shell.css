@@ -1,14 +1,22 @@
 .workspace {
   display: flex;
+  align-items: flex-start;
+  min-height: calc(100vh - var(--nav-height));
+  min-height: calc(100dvh - var(--nav-height));
+}
+
+.preview-column {
+  position: sticky;
+  top: var(--nav-height);
+  flex: 1 1 0;
   height: calc(100vh - var(--nav-height));
   height: calc(100dvh - var(--nav-height));
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
+  display: flex;
+  min-width: 0;
 }
 
 .preview {
-  position: sticky;
-  top: 0;
+  position: relative;
   flex: 1 1 0;
   height: 100%;
   display: grid;
@@ -692,14 +700,20 @@
 @media (max-width: 780px) {
   .workspace {
     flex-direction: column;
-    height: auto;
     min-height: calc(100dvh - var(--nav-height));
   }
 
-  .preview {
+  .preview-column {
     position: relative;
+    top: auto;
     flex: none;
+    width: 100%;
     height: min(62vh, 420px);
+  }
+
+  .preview {
+    flex: 1 1 0;
+    height: 100%;
   }
 
   .panel {

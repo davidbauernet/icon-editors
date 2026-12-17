@@ -102,9 +102,9 @@ input[type="checkbox"] {
 .app-nav-left {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 10px;
   min-width: 0;
-  overflow-x: auto;
+  overflow: hidden;
 }
 
 .app-brand {
@@ -115,32 +115,18 @@ input[type="checkbox"] {
   white-space: nowrap;
 }
 
-.app-tabs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.app-tab {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 11px;
-  border-radius: 16px;
-  font-size: 12px;
+.app-breadcrumb-sep {
   color: var(--muted);
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background 120ms ease, color 120ms ease;
+  font-size: 13px;
+  user-select: none;
 }
 
-.app-tab:hover {
+.app-page-title {
+  font-size: 13px;
   color: var(--ink);
-  background: var(--tint);
-}
-
-.app-tab[aria-current="page"] {
-  color: var(--action-text);
-  background: var(--action-bg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Gallery home page */

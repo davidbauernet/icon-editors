@@ -363,7 +363,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
 
   return (
     <main class="workspace">
-      <div style={{ position: 'relative', flex: '1 1 0', display: 'flex', minWidth: 0 }}>
+      <div class="preview-column">
         <PreviewStage
           designTitle={design.title}
           artworkMarkup={artworkMarkup}
@@ -387,7 +387,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
       <section class="panel" aria-labelledby="parameters-title">
         <div class="panel-content">
           <div class="panel-heading">
-            <h2 id="parameters-title">{design.title}</h2>
+            <h2 id="parameters-title">Parameters</h2>
             <div class="panel-heading-actions">
               <button
                 type="button"

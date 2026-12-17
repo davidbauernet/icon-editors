@@ -6,13 +6,12 @@ import {
   useVisibleTask$,
 } from '@qwik.dev/core';
 import { Link, useLocation } from '@qwik.dev/router';
-import { listDesigns } from '~/designs';
+import { getDesign } from '~/designs';
 import { safeSetItem, THEME_STORAGE_KEY } from '~/lib/storage';
 
 export default component$(() => {
   const loc = useLocation();
   const theme = useSignal<'light' | 'dark'>('light');
-  const designs = listDesigns();
 
   useVisibleTask$(() => {
     const current = document.documentElement.dataset.theme;
@@ -29,7 +28,9 @@ export default component$(() => {
     }
   });
 
-  const pathname = loc.url.pathname.replace(/\/+$/, '') || '/';
+  const activeDesign = loc.params.editorId
+    ? getDesign(loc.params.editorId)
+    : undefined;
 
   return (
     <>
@@ -38,22 +39,14 @@ export default component$(() => {
           <Link href="/" class="app-brand">
             Icon Editors
           </Link>
-          <nav class="app-tabs" aria-label="Icon editors">
-            {designs.map((design) => {
-              const href = `/${design.id}/`;
-              const isCurrent = pathname === `/${design.id}`;
-              return (
-                <Link
-                  key={design.id}
-                  href={href}
-                  class="app-tab"
-                  aria-current={isCurrent ? 'page' : undefined}
-                >
-                  {design.shortTitle ?? design.title}
-                </Link>
-              );
-            })}
-          </nav>
+          {activeDesign && (
+            <>
+              <span class="app-breadcrumb-sep" aria-hidden="true">
+                /
+              </span>
+              <span class="app-page-title">{activeDesign.title}</span>
+            </>
+          )}
         </div>
 
         <div
