@@ -14,9 +14,11 @@ import type {
   ParameterDef,
   SectionDef,
 } from '~/lib/types';
+import type { SnapBypassSignal } from './snapBypass';
 
 export interface ParameterPanelProps {
   designId: string;
+  snapBypass: SnapBypassSignal;
   values: ParamRecord;
   extraState: ParamRecord;
   limits: LimitsMap;
@@ -40,6 +42,7 @@ function formatNumberInput(value: number, step: number): string {
 export const ParameterPanel = component$<ParameterPanelProps>(
   ({
     designId,
+    snapBypass,
     values,
     extraState,
     limits,
@@ -221,6 +224,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
               onMouseLeave$={() => onHoverHelp$(null)}
             >
               <AngleDial
+                snapBypass={snapBypass}
                 values={values as FlowerIconParams}
                 highlightedPair={highlightedPair}
                 onChange$={(next, tag) => onChangeParam$(paramKey, next, tag)}
@@ -237,6 +241,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
               onMouseLeave$={() => onHoverHelp$(null)}
             >
               <ProfileEditor
+                snapBypass={snapBypass}
                 values={values as FlowerIconParams}
                 lockedRatios={(extraState.lockedProfileRatios ?? {}) as Record<string, number[]>}
                 onChangeKeyframes$={(next, tag) =>
@@ -257,6 +262,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
               onMouseLeave$={() => onHoverHelp$(null)}
             >
               <TransitionGraph
+                snapBypass={snapBypass}
                 values={values as FlowerIconParams}
                 highlightedPair={highlightedPair}
                 onChange$={(next, tag) => onChangeParam$(paramKey, next, tag)}

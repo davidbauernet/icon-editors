@@ -6,6 +6,11 @@ import {
   type NoSerialize,
   type QRL,
 } from '@qwik.dev/core';
+import {
+  startSnapBypassDrag,
+  type SnapBypassDrag,
+  type SnapBypassSignal,
+} from '~/components/shell/snapBypass';
 import { roundNumber } from '~/lib/svg';
 import {
   currentPetalBearings,
@@ -19,6 +24,7 @@ import {
 import { domSvgNode } from './domSvg';
 
 export interface TransitionGraphProps {
+  snapBypass: SnapBypassSignal;
   values: FlowerIconParams;
   highlightedPair: number | null;
   onChange$: QRL<(next: ProfileTransition, tag?: string) => void>;
@@ -72,7 +78,7 @@ interface TransitionController {
 }
 
 export const TransitionGraph = component$<TransitionGraphProps>(
-  ({ values, highlightedPair, onChange$, onHighlightPair$ }) => {
+  ({ snapBypass, values, highlightedPair, onChange$, onHighlightPair$ }) => {
     const hostRef = useSignal<HTMLDivElement>();
     const ctrlRef = useSignal<NoSerialize<TransitionController>>();
 
@@ -106,6 +112,7 @@ export const TransitionGraph = component$<TransitionGraphProps>(
       let displayedTopPercents: number[] = [];
       let drag:
         | {
+            snap: SnapBypassDrag;
             pointerId: number;
             index: number;
             clientY: number;
@@ -274,6 +281,9 @@ export const TransitionGraph = component$<TransitionGraphProps>(
         pairSelect.selectedIndex = index;
         onHighlightPair$(index);
         drag = {
+          snap: startSnapBypassDrag(snapBypass.value, event, (bypass) => {
+            if (drag) applyDrag(drag.clientY, bypass);
+          }),
           pointerId: event.pointerId,
           index,
           clientY: event.clientY,
@@ -288,18 +298,12 @@ export const TransitionGraph = component$<TransitionGraphProps>(
       graph.addEventListener('pointermove', (event) => {
         if (!drag || drag.pointerId !== event.pointerId) return;
         drag.clientY = event.clientY;
-        applyDrag(event.clientY, event.ctrlKey || event.metaKey);
+        applyDrag(event.clientY, drag.snap.readPointer(event));
       });
-
-      const onKeyMod = (event: KeyboardEvent) => {
-        if (!drag || (event.key !== 'Control' && event.key !== 'Meta')) return;
-        applyDrag(drag.clientY, event.ctrlKey || event.metaKey);
-      };
-      window.addEventListener('keydown', onKeyMod);
-      window.addEventListener('keyup', onKeyMod);
 
       const finishDrag = (event: PointerEvent) => {
         if (drag?.pointerId === event.pointerId) {
+          drag.snap.end();
           drag = undefined;
           onHighlightPair$(null);
         }
@@ -346,8 +350,7 @@ export const TransitionGraph = component$<TransitionGraphProps>(
           show(nextValues);
         },
         destroy() {
-          window.removeEventListener('keydown', onKeyMod);
-          window.removeEventListener('keyup', onKeyMod);
+          drag?.snap.end();
         },
       };
       ctrlRef.value = noSerialize(controller);

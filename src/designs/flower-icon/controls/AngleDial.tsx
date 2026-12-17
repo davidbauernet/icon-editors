@@ -6,6 +6,11 @@ import {
   type NoSerialize,
   type QRL,
 } from '@qwik.dev/core';
+import {
+  startSnapBypassDrag,
+  type SnapBypassDrag,
+  type SnapBypassSignal,
+} from '~/components/shell/snapBypass';
 import { roundNumber } from '~/lib/svg';
 import {
   bearingLimits,
@@ -27,6 +32,7 @@ import {
 import { domSvgNode } from './domSvg';
 
 export interface AngleDialProps {
+  snapBypass: SnapBypassSignal;
   values: FlowerIconParams;
   highlightedPair: number | null;
   onChange$: QRL<(next: AngleDistribution, tag?: string) => void>;
@@ -110,7 +116,7 @@ interface AngleDialController {
 }
 
 export const AngleDial = component$<AngleDialProps>(
-  ({ values, highlightedPair, onChange$, onHighlightPair$ }) => {
+  ({ snapBypass, values, highlightedPair, onChange$, onHighlightPair$ }) => {
     const hostRef = useSignal<HTMLDivElement>();
     const ctrlRef = useSignal<NoSerialize<AngleDialController>>();
 
@@ -144,6 +150,7 @@ export const AngleDial = component$<AngleDialProps>(
       let primaryPair = 0;
 
       interface DragState {
+        snap: SnapBypassDrag;
         id: number;
         settings: FlowerIconParams;
         index: number;
@@ -772,6 +779,9 @@ export const AngleDial = component$<AngleDialProps>(
         }
         onHighlightPair$(index);
         drag = {
+          snap: startSnapBypassDrag(snapBypass.value, event, (bypass) => {
+            if (drag?.moved) updateDragPreview(bypass);
+          }),
           id: event.pointerId,
           settings: latestValues,
           index,
@@ -830,20 +840,12 @@ export const AngleDial = component$<AngleDialProps>(
         drag.pointer = pointer;
         if (!drag.moved && Math.abs(drag.angle - drag.startAngle) < 0.35) return;
         drag.moved = true;
-        updateDragPreview(event.ctrlKey || event.metaKey);
+        updateDragPreview(drag.snap.readPointer(event));
       });
-
-      const onKeyMod = (event: KeyboardEvent) => {
-        if (!drag || !drag.moved || (event.key !== 'Control' && event.key !== 'Meta')) {
-          return;
-        }
-        updateDragPreview(event.ctrlKey || event.metaKey);
-      };
-      window.addEventListener('keydown', onKeyMod);
-      window.addEventListener('keyup', onKeyMod);
 
       const finishDrag = (event: PointerEvent) => {
         if (!drag || drag.id !== event.pointerId) return;
+        drag.snap.end();
         const {
           index,
           distribution,
@@ -902,8 +904,8 @@ export const AngleDial = component$<AngleDialProps>(
           showBearings(nextValues);
         },
         destroy() {
-          window.removeEventListener('keydown', onKeyMod);
-          window.removeEventListener('keyup', onKeyMod);
+          drag?.snap.end();
+          if (drag?.frame !== undefined) cancelAnimationFrame(drag.frame);
           ro.disconnect();
         },
       };

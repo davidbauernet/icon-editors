@@ -7,6 +7,11 @@ import {
   type NoSerialize,
   type QRL,
 } from '@qwik.dev/core';
+import {
+  startSnapBypassDrag,
+  type SnapBypassDrag,
+  type SnapBypassSignal,
+} from '~/components/shell/snapBypass';
 import { roundNumber } from '~/lib/svg';
 import {
   applyKeyframeChannel,
@@ -31,6 +36,7 @@ import {
 import { domSvgNode } from './domSvg';
 
 export interface ProfileEditorProps {
+  snapBypass: SnapBypassSignal;
   values: FlowerIconParams;
   lockedRatios: Record<string, number[]>;
   onChangeKeyframes$: QRL<(next: ProfileKeyframe[], tag?: string) => void>;
@@ -47,7 +53,7 @@ interface ProfileVisualController {
 }
 
 export const ProfileEditor = component$<ProfileEditorProps>(
-  ({ values, lockedRatios, onChangeKeyframes$, onChangeLocks$ }) => {
+  ({ snapBypass, values, lockedRatios, onChangeKeyframes$, onChangeLocks$ }) => {
     const hostRef = useSignal<HTMLDivElement>();
     const ctrlRef = useSignal<NoSerialize<ProfileVisualController>>();
     const activeIndex = useSignal(0);
@@ -198,6 +204,7 @@ export const ProfileEditor = component$<ProfileEditorProps>(
 
       let drag:
         | {
+            snap: SnapBypassDrag;
             pointerId: number;
             grip: string;
             side: number;
@@ -211,7 +218,12 @@ export const ProfileEditor = component$<ProfileEditorProps>(
           }
         | undefined;
       let timelineDrag:
-        | { pointerId: number; index: number; clientX: number }
+        | {
+            snap: SnapBypassDrag;
+            pointerId: number;
+            index: number;
+            clientX: number;
+          }
         | undefined;
 
       function channelBounds(
@@ -498,7 +510,11 @@ export const ProfileEditor = component$<ProfileEditorProps>(
         activeIndex.value = idx;
         latestIdx = idx;
         if (marker.dataset.draggable === 'true') {
+          timelineDrag?.snap.end();
           timelineDrag = {
+            snap: startSnapBypassDrag(snapBypass.value, event, (bypass) => {
+              if (timelineDrag) applyTimelineDrag(timelineDrag.clientX, bypass);
+            }),
             pointerId: event.pointerId,
             index: idx,
             clientX: event.clientX,
@@ -513,11 +529,12 @@ export const ProfileEditor = component$<ProfileEditorProps>(
       timeline.addEventListener('pointermove', (event) => {
         if (!timelineDrag || timelineDrag.pointerId !== event.pointerId) return;
         timelineDrag.clientX = event.clientX;
-        applyTimelineDrag(event.clientX, event.ctrlKey || event.metaKey);
+        applyTimelineDrag(event.clientX, timelineDrag.snap.readPointer(event));
       });
 
       const finishTimeline = (event: PointerEvent) => {
         if (timelineDrag?.pointerId === event.pointerId) {
+          timelineDrag.snap.end();
           timelineDrag = undefined;
         }
       };
@@ -628,6 +645,9 @@ export const ProfileEditor = component$<ProfileEditorProps>(
           petalCurves(uprightAngle, curKfs[i])
         );
         drag = {
+          snap: startSnapBypassDrag(snapBypass.value, event, (bypass) => {
+            if (drag) applyDrag(drag.clientX, drag.clientY, bypass);
+          }),
           pointerId: event.pointerId,
           grip: target.dataset.grip ?? 'tip',
           side: Number(target.dataset.side ?? 1),
@@ -651,23 +671,12 @@ export const ProfileEditor = component$<ProfileEditorProps>(
         if (!drag || drag.pointerId !== event.pointerId) return;
         drag.clientX = event.clientX;
         drag.clientY = event.clientY;
-        applyDrag(event.clientX, event.clientY, event.ctrlKey || event.metaKey);
+        applyDrag(event.clientX, event.clientY, drag.snap.readPointer(event));
       });
-
-      const onKeyMod = (event: KeyboardEvent) => {
-        if (event.key !== 'Control' && event.key !== 'Meta') return;
-        if (drag) {
-          applyDrag(drag.clientX, drag.clientY, event.ctrlKey || event.metaKey);
-        }
-        if (timelineDrag) {
-          applyTimelineDrag(timelineDrag.clientX, event.ctrlKey || event.metaKey);
-        }
-      };
-      window.addEventListener('keydown', onKeyMod);
-      window.addEventListener('keyup', onKeyMod);
 
       const finishDrag = (event: PointerEvent) => {
         if (!drag || drag.pointerId !== event.pointerId) return;
+        drag.snap.end();
         const { frame, nextKfs } = drag;
         drag = undefined;
         if (frame !== undefined) cancelAnimationFrame(frame);
@@ -710,8 +719,9 @@ export const ProfileEditor = component$<ProfileEditorProps>(
           drawVisual(nextValues, nextActiveIndex);
         },
         destroy() {
-          window.removeEventListener('keydown', onKeyMod);
-          window.removeEventListener('keyup', onKeyMod);
+          timelineDrag?.snap.end();
+          drag?.snap.end();
+          if (drag?.frame !== undefined) cancelAnimationFrame(drag.frame);
           ro.disconnect();
         },
       };

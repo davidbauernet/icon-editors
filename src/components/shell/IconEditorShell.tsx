@@ -1,6 +1,7 @@
 import {
   $,
   component$,
+  noSerialize,
   useSignal,
   useStore,
   useVisibleTask$,
@@ -43,6 +44,7 @@ import { ImportExportDialog } from './ImportExportDialog';
 import { ParameterPanel } from './ParameterPanel';
 import { PreviewStage } from './PreviewStage';
 import { SnapshotStrip, type RenderedSnapshot } from './SnapshotStrip';
+import { createSnapBypass, type SnapBypassSignal } from './snapBypass';
 import './shell.css';
 
 export interface IconEditorShellProps {
@@ -91,6 +93,13 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
   });
 
   const hydrated = useSignal(false);
+  const snapBypass: SnapBypassSignal = useSignal();
+
+  useVisibleTask$(({ cleanup }) => {
+    const controller = createSnapBypass(window);
+    snapBypass.value = noSerialize(controller);
+    cleanup(() => controller.destroy());
+  }, { strategy: 'document-ready' });
 
   // Restore saved values and snapshots from localStorage on the client
   useVisibleTask$(({ track }) => {
@@ -468,6 +477,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
 
           <ParameterPanel
             designId={designId}
+            snapBypass={snapBypass}
             values={state.values}
             extraState={state.extra}
             limits={limits}
