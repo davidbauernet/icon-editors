@@ -5,7 +5,7 @@ Parameterized 120 × 120 SVG icon editors built with **Qwik 2.0** (`@qwik.dev/co
 ## Included Editors
 
 - **Home icon** (`/home-icon/`)
-- **Sticker icon study** (`/sticker-icon-study/`)
+- **Flower icon** (`/flower-icon/`)
 - **Bag icon** (`/bag-icon/`)
 - **Account icon** (`/account-icon/`)
 

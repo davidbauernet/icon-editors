@@ -136,11 +136,17 @@ function normalizeSvgMarkup(markup: string): string {
 
 export function parseSvgSettings(design: IconDesign, code: string): ParamRecord {
   const trimmed = code.trim();
-  const metadataId = `${design.id}-parameters`;
+  const allowedIds = [
+    `${design.id}-parameters`,
+    ...(design.legacyMetadataIds ?? []),
+  ];
+  const idPattern = allowedIds
+    .map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|');
 
   // Match <metadata id="...">...</metadata>
   const metaRegex = new RegExp(
-    `<metadata\\b[^>]*\\bid=["']${metadataId}["'][^>]*>([\\s\\S]*?)<\\/metadata>`,
+    `<metadata\\b[^>]*\\bid=["'](?:${idPattern})["'][^>]*>([\\s\\S]*?)<\\/metadata>`,
     'i'
   );
   const match = trimmed.match(metaRegex);

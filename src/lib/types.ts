@@ -58,6 +58,8 @@ export interface SectionDef {
   parameters: ParameterDef[];
   /** Optional extra key for design-specific section readouts (e.g. bag-icon Handle construction) */
   extraId?: string;
+  /** Optional custom widget rendered for a section with no parameters (e.g. 3D super petal) */
+  widget?: string;
 }
 
 export type NumericBounds = [number, number];
@@ -98,6 +100,19 @@ export interface IconDesign<TParams = any, TExtra = any> {
   draw: (svg: SvgNodeBuilder, values: TParams) => void;
   /** Optional construction guides rendered only in the preview stage */
   drawGuides?: (layer: SvgNodeBuilder, values: TParams) => void;
+  /** Optional legacy metadata IDs accepted when importing SVGs (e.g. after a rename) */
+  legacyMetadataIds?: string[];
+  /** Optional randomizer for all parameters */
+  randomize?: () => TParams;
+  /** Optional highlighted pair preview overlay rendered between artwork and guides */
+  drawHighlight?: (
+    layer: SvgNodeBuilder,
+    values: TParams,
+    highlightedPair: number | null,
+    isDark: boolean
+  ) => { opacity: number } | null;
+  /** Optional custom section widget (e.g. 3D super petal viewer with no parameter key) */
+  customSectionWidget?: string;
   /** Optional extra footer caption shown when no parameter help is active */
   getFooterCaption?: (values: TParams) => string | null;
   /** Optional collapsible section readout (e.g. bag-icon Handle construction) */

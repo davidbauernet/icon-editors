@@ -713,7 +713,7 @@ function svgNumber(value: number): number {
   return Number(value.toFixed(2)) || 0;
 }
 
-function svgPoint(point: Point2D): string {
+export function svgPoint(point: Point2D): string {
   return point.map(svgNumber).join(' ');
 }
 
@@ -725,7 +725,7 @@ function cross([x, y]: Point2D, [a, b]: Point2D): number {
   return x * b - y * a;
 }
 
-function cubicPoint([a, b, c, d]: CubicCurve, t: number): Point2D {
+export function cubicPoint([a, b, c, d]: CubicCurve, t: number): Point2D {
   return [
     cubicCoordinate(t, a[0], b[0], c[0], d[0]),
     cubicCoordinate(t, a[1], b[1], c[1], d[1]),

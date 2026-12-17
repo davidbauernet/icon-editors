@@ -35,6 +35,8 @@ import {
   buildGuidesMarkup,
   buildThumbnailSvg,
   roundNumber,
+  serializeChildren,
+  svgNode,
 } from '~/lib/svg';
 import type { ParamRecord, SnapshotEntry } from '~/lib/types';
 import { ImportExportDialog } from './ImportExportDialog';
@@ -50,6 +52,7 @@ export interface IconEditorShellProps {
 const STATIC_HELP: Record<string, string> = {
   guides: 'Guides · The 12 × 12 grid, axes, and construction lines appear only in the preview.',
   zoom: 'Zoom · Choose a zoom preset or Ctrl/Cmd + scroll on the stage. Drag or use arrow keys when zoomed in.',
+  superPetal: '3D super petal · Drag to orbit, Ctrl+scroll (or − / +) to zoom, double-click to reset. Each petal turns by its angle from upright. The circle’s radius is one quarter of the longest petal length.',
 };
 
 export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) => {
@@ -70,6 +73,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
     snapshots: SnapshotEntry[];
     showGuides: boolean;
     activeHelp: string | null;
+    highlightedPair: number | null;
     status: string;
     statusError: boolean;
     dialogOpen: boolean;
@@ -80,6 +84,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
     snapshots: [],
     showGuides: true,
     activeHelp: null,
+    highlightedPair: null,
     status: '',
     statusError: false,
     dialogOpen: false,
@@ -190,6 +195,24 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
     state.extra = entry.extra;
     saveDesignValues(designId, entry.values);
     state.status = 'Redid change.';
+    state.statusError = false;
+  });
+
+  const handleRandomize = $(() => {
+    const activeDesign = getDesign(designId);
+    if (!activeDesign?.randomize) return;
+    const next = activeDesign.randomize();
+    const defaultExtra = activeDesign.initialExtraState
+      ? activeDesign.initialExtraState()
+      : {};
+    pushHistoryEntry(state.history, {
+      values: state.values,
+      extra: state.extra,
+    });
+    state.values = next;
+    state.extra = defaultExtra;
+    saveDesignValues(designId, next);
+    state.status = 'Parameters randomized.';
     state.statusError = false;
   });
 
@@ -327,6 +350,25 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
   const guidesMarkup = buildGuidesMarkup(design, state.values);
   const exportSvg = buildExportSvg(design, state.values);
 
+  let highlightMarkup = '';
+  let highlightOpacity = 0.22;
+  if (design.drawHighlight && state.highlightedPair !== null) {
+    const isDark =
+      typeof document !== 'undefined' &&
+      document.documentElement.dataset.theme === 'dark';
+    const layer = svgNode('g');
+    const info = design.drawHighlight(
+      layer,
+      state.values,
+      state.highlightedPair,
+      isDark
+    );
+    if (info) {
+      highlightMarkup = serializeChildren(layer);
+      highlightOpacity = info.opacity;
+    }
+  }
+
   const currentKey = JSON.stringify(state.values);
   const renderedSnapshots: RenderedSnapshot[] = state.snapshots.map((snap) => ({
     id: snap.id,
@@ -367,6 +409,8 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
         <PreviewStage
           designTitle={design.title}
           artworkMarkup={artworkMarkup}
+          highlightMarkup={highlightMarkup}
+          highlightOpacity={highlightOpacity}
           guidesMarkup={guidesMarkup}
           showGuides={state.showGuides}
           onToggleGuides$={(checked) => {
@@ -405,6 +449,16 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
               >
                 Redo
               </button>
+              {design.randomize && (
+                <button
+                  type="button"
+                  class="text-button"
+                  title="Randomize all parameters"
+                  onClick$={handleRandomize}
+                >
+                  Randomize
+                </button>
+              )}
               <button type="button" class="text-button" onClick$={handleReset}>
                 Reset
               </button>
@@ -417,9 +471,13 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
             values={state.values}
             extraState={state.extra}
             limits={limits}
+            highlightedPair={state.highlightedPair}
             onChangeParam$={handleChangeParam}
             onBatchChange$={applyChanges}
             onUpdateExtra$={handleUpdateExtra}
+            onHighlightPair$={(pairIndex) => {
+              state.highlightedPair = pairIndex;
+            }}
             onHoverHelp$={(key) => {
               state.activeHelp = key;
             }}

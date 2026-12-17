@@ -9,6 +9,8 @@ import {
 export interface PreviewStageProps {
   designTitle: string;
   artworkMarkup: string;
+  highlightMarkup?: string;
+  highlightOpacity?: number;
   guidesMarkup: string;
   showGuides: boolean;
   onToggleGuides$: QRL<(checked: boolean) => void>;
@@ -22,6 +24,8 @@ export const PreviewStage = component$<PreviewStageProps>(
   ({
     designTitle,
     artworkMarkup,
+    highlightMarkup,
+    highlightOpacity,
     guidesMarkup,
     showGuides,
     onToggleGuides$,
@@ -174,6 +178,14 @@ export const PreviewStage = component$<PreviewStageProps>(
               </g>
             )}
             <g aria-hidden="true" dangerouslySetInnerHTML={artworkMarkup} />
+            {highlightMarkup && (
+              <g
+                aria-hidden="true"
+                pointer-events="none"
+                opacity={highlightOpacity ?? 0.22}
+                dangerouslySetInnerHTML={highlightMarkup}
+              />
+            )}
             {showGuides && guidesMarkup && (
               <g aria-hidden="true" dangerouslySetInnerHTML={guidesMarkup} />
             )}

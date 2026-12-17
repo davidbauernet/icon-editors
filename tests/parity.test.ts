@@ -3,8 +3,8 @@ import { getDesign, listDesigns } from '~/designs';
 import { roundedShapeTemplate } from '~/designs/_template';
 import { accountIconDesign } from '~/designs/account-icon';
 import { bagIconDesign } from '~/designs/bag-icon';
+import { flowerIconDesign } from '~/designs/flower-icon';
 import { homeIconDesign } from '~/designs/home-icon';
-import { stickerIconStudyDesign } from '~/designs/sticker-icon-study';
 import { getDefaults, importSettingsFromText, validateSettings } from '~/lib/io';
 import { buildExportSvg, buildGuidesMarkup } from '~/lib/svg';
 
@@ -13,7 +13,7 @@ describe('design registry', () => {
     const ids = listDesigns().map((d) => d.id);
     expect(ids).toEqual([
       'home-icon',
-      'sticker-icon-study',
+      'flower-icon',
       'bag-icon',
       'account-icon',
     ]);
@@ -100,17 +100,29 @@ describe('editor-specific geometry and edge cases', () => {
     expect(extra?.measurements).toHaveLength(2);
   });
 
-  it('sticker-icon-study: supports outerEdge silhouette tracing and axial even petals', () => {
-    const defaults = getDefaults(stickerIconStudyDesign);
-    const outerEdge = validateSettings(stickerIconStudyDesign, {
+  it('flower-icon: supports outerEdge silhouette tracing, axial petals, randomize, and legacy metadata import', () => {
+    const defaults = getDefaults(flowerIconDesign);
+    const outerEdge = validateSettings(flowerIconDesign, {
       ...defaults,
       appearance: 'outerEdge',
       numPetals: 6,
       evenAlignment: 'axial',
       angleDistribution: { count: 6, bearings: [60, 120, 180] },
     });
-    const svg = buildExportSvg(stickerIconStudyDesign, outerEdge);
+    const svg = buildExportSvg(flowerIconDesign, outerEdge);
     expect(svg).toContain('<path d="M ');
-    expect(importSettingsFromText(stickerIconStudyDesign, svg)).toEqual(outerEdge);
+    expect(importSettingsFromText(flowerIconDesign, svg)).toEqual(outerEdge);
+
+    // Backward-compatible import of SVGs exported under the previous id
+    const legacySvg = svg.replace(
+      'id="flower-icon-parameters"',
+      'id="sticker-icon-study-parameters"'
+    );
+    expect(importSettingsFromText(flowerIconDesign, legacySvg)).toEqual(outerEdge);
+
+    // Randomizer produces valid, round-trippable parameters
+    const randomized = flowerIconDesign.randomize!();
+    const validated = validateSettings(flowerIconDesign, randomized);
+    expect(buildExportSvg(flowerIconDesign, validated)).toContain('<path d="M ');
   });
 });

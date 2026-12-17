@@ -3,23 +3,45 @@ import type { IconDesign } from '~/lib/types';
 import {
   defaultKeyframes,
   drawBezierHandles,
+  fitBearingsToSpread,
   fitLockedPetalLengths,
   fitPetalLengths,
   geometryRanges,
+  isAxialEven,
   lineWeightRange,
+  minPetalGap,
   outlinePetalPaths,
   petalPaint,
   petalPath,
+  petalSlots,
   placedPetals,
   profileChannels,
+  strokeMiterLimit,
   type AngleDistribution,
+  type Point2D,
   type ProfileKeyframe,
   type ProfileTransition,
   type StickerIconParams,
 } from './geometry';
 
-export interface StickerExtraState {
+export type FlowerIconParams = StickerIconParams;
+
+export interface FlowerExtraState {
   lockedProfileRatios: Record<string, number[]>;
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const sl = s / 100;
+  const ll = l / 100;
+  const a = sl * Math.min(ll, 1 - ll);
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const color = ll - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+    return Math.round(255 * color)
+      .toString(16)
+      .padStart(2, '0');
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
 }
 
 function validateAngleDistribution(raw: unknown): AngleDistribution {
@@ -93,20 +115,100 @@ function validateProfileTransition(raw: unknown): ProfileTransition {
     ) {
       throw new Error('Invalid transition point.');
     }
-    return [roundNumber(pt[0]), roundNumber(pt[1])] as [number, number];
+    return [roundNumber(pt[0]), roundNumber(pt[1])] as Point2D;
   });
   return { points };
 }
 
-export const stickerIconStudyDesign: IconDesign<
-  StickerIconParams,
-  StickerExtraState
-> = {
-  id: 'sticker-icon-study',
-  title: 'Sticker icon study',
-  shortTitle: 'Sticker',
-  description: 'Adjust the petals and export the sticker as an SVG.',
+function randomizeFlower(): FlowerIconParams {
+  const pick = <T,>(items: T[]): T =>
+    items[Math.floor(Math.random() * items.length)];
+  const randBetween = (min: number, max: number) =>
+    min + Math.random() * (max - min);
+  const randStep = (min: number, max: number, step: number) => {
+    const steps = Math.floor((max - min) / step);
+    return roundNumber(min + Math.floor(Math.random() * (steps + 1)) * step);
+  };
+  const randAngle = () => {
+    const roll = Math.random();
+    if (roll < 0.14) return 0;
+    if (roll < 0.28) return 90;
+    return randStep(5, 88, 1);
+  };
+
+  const numPetals = randStep(
+    geometryRanges.numPetals.min,
+    geometryRanges.numPetals.max,
+    1
+  );
+  const evenAlignment: 'split' | 'axial' =
+    numPetals % 2 === 0 ? pick(['split', 'axial']) : 'split';
+  const axial = numPetals % 2 === 0 && evenAlignment === 'axial';
+  const pairCount = Math.floor(numPetals / 2);
+  const baseBearing = axial ? 180 : randStep(78, 166, 0.1);
+  const slots = petalSlots(numPetals, axial);
+  const rawBearings = slots.map((slot, index) => {
+    if (index === pairCount - 1) return baseBearing;
+    const even = slot * baseBearing;
+    const jitter = randBetween(-0.28, 0.28) * (baseBearing / pairCount);
+    return roundNumber(even + jitter);
+  });
+  const bearings = axial
+    ? [
+        ...fitBearingsToSpread(
+          numPetals,
+          rawBearings.slice(0, -1),
+          roundNumber(180 - minPetalGap),
+          true
+        ),
+        180,
+      ]
+    : fitBearingsToSpread(numPetals, rawBearings, baseBearing, false);
+  const transitionPoints: Point2D[] = bearings
+    .slice(0, -1)
+    .map((bearing) => [roundNumber(bearing / baseBearing), randStep(5, 95, 1)]);
+
+  const keyframeCount = Math.random() < 0.45 ? 3 : 2;
+  const makeRandomKf = (t: number): ProfileKeyframe => ({
+    t,
+    length: randStep(t === 0 ? 42 : 30, t === 0 ? 94 : 84, 0.1),
+    tipAngle: randAngle(),
+    tipHandleLength: randStep(20, 88, 1),
+    baseAngle: randAngle(),
+    baseHandleLength: randStep(15, 78, 1),
+  });
+  const profileKeyframes =
+    keyframeCount === 3
+      ? [makeRandomKf(0), makeRandomKf(randStep(0.25, 0.75, 0.05)), makeRandomKf(1)]
+      : [makeRandomKf(0), makeRandomKf(1)];
+
+  const next: FlowerIconParams = {
+    appearance: pick(['filled', 'outlined', 'outerEdge']),
+    color: hslToHex(
+      Math.random() * 360,
+      randBetween(18, 52),
+      randBetween(32, 56)
+    ),
+    lineWeight: randStep(2, 5.5, 0.25),
+    cornerJoin: pick(['round', 'miter', 'bevel']),
+    numPetals,
+    evenAlignment,
+    angleDistribution: { count: numPetals, bearings },
+    profileKeyframes,
+    profileTransition: { points: transitionPoints },
+  };
+  fitPetalLengths(next);
+  return next;
+}
+
+export const flowerIconDesign: IconDesign<FlowerIconParams, FlowerExtraState> = {
+  id: 'flower-icon',
+  legacyMetadataIds: ['sticker-icon-study-parameters'],
+  title: 'Flower icon',
+  shortTitle: 'Flower',
+  description: 'Adjust the petals and export the flower as an SVG.',
   initialExtraState: () => ({ lockedProfileRatios: {} }),
+  randomize: randomizeFlower,
   sections: [
     {
       label: 'Appearance',
@@ -176,17 +278,17 @@ export const stickerIconStudyDesign: IconDesign<
           initial: 'split',
           isDisabled: (values) => Number(values.numPetals) % 2 === 1,
           constraint:
-            'For even petal counts: Split pairs petals across the vertical axis; Axial places single petals at 0° and 180°.',
+            'For even petal counts: Split pairs petals across the vertical axis; Axial places single petals at 0° and 180° (e.g. cardinals and diagonals on 8 petals).',
         },
         {
           key: 'angleDistribution',
           type: 'custom',
-          widget: 'sticker-angle-dial',
+          widget: 'flower-angle-dial',
           label: 'Distribution',
           initial: { count: 5, bearings: [55, 110] },
           validate: validateAngleDistribution,
           constraint:
-            'Angles start at upright. Drag pins on the dial or adjust individual pair angles. Neighbors stay at least 0.1° apart.',
+            'Angles start at upright. Left marks show the shift from even spacing. Outward means farther from upright. Neighbors stay at least 0.1° apart. Ctrl/Cmd+click pins to multi-select, Shift+click to select a range, or hold Ctrl/Cmd while dragging to disable snapping.',
         },
       ],
     },
@@ -196,12 +298,12 @@ export const stickerIconStudyDesign: IconDesign<
         {
           key: 'profileKeyframes',
           type: 'custom',
-          widget: 'sticker-profile-editor',
+          widget: 'flower-profile-editor',
           label: 'Petal profiles',
           initial: defaultKeyframes,
           validate: validateProfileKeyframes,
           constraint:
-            'Edit Top and Base (or intermediate) petal profiles. Lock a channel to scale all keyframes proportionally.',
+            'Drag the tip to resize length, drag any handle to adjust angle and pull (snaps to 0°, 45°, 90°; hold Ctrl/Cmd to disable), or click a dashed neighbor ghost to switch keyframes.',
         },
       ],
     },
@@ -211,14 +313,19 @@ export const stickerIconStudyDesign: IconDesign<
         {
           key: 'profileTransition',
           type: 'custom',
-          widget: 'sticker-transition-graph',
+          widget: 'flower-transition-graph',
           label: 'Petal transition',
           initial: { points: [] },
           validate: validateProfileTransition,
           constraint:
-            'Drag transition points up or down to blend between the Top and Base profiles.',
+            'Drag any petal dot up or down to blend between the Top and Base profiles. Snaps to linear, 0%, 50%, and 100%; hold Ctrl/Cmd to disable snapping.',
         },
       ],
+    },
+    {
+      label: '3D super petal',
+      widget: 'flower-super-petal',
+      parameters: [],
     },
   ],
   limits() {
@@ -254,6 +361,40 @@ export const stickerIconStudyDesign: IconDesign<
       fan.append(svgNode('path', { d }));
     }
     svg.append(fan);
+  },
+  drawHighlight(layer, p, highlightedPair, isDark) {
+    if (highlightedPair === null) return null;
+    const petals = placedPetals(p);
+    const axial = isAxialEven(p);
+    const hasTop = p.numPetals % 2 === 1 || axial;
+    const bearingsCount = Math.floor(p.numPetals / 2);
+    let targets: typeof petals = [];
+    if (highlightedPair === -1 && hasTop) {
+      targets = petals.slice(0, 1);
+    } else if (axial && highlightedPair === bearingsCount - 1) {
+      targets = petals.slice(-1);
+    } else if (highlightedPair >= 0) {
+      const start = (hasTop ? 1 : 0) + 2 * highlightedPair;
+      targets = petals.slice(start, start + 2);
+    }
+    if (targets.length === 0) return null;
+    const opacity =
+      p.appearance === 'filled' ? (isDark ? 0.16 : 0.22) : isDark ? 0.1 : 0.28;
+    for (const curves of targets) {
+      layer.append(
+        svgNode('path', {
+          d: petalPath(curves, p.cornerJoin),
+          fill: '#ffffff',
+          stroke: '#ffffff',
+          'stroke-width': p.lineWeight,
+          'stroke-linejoin': p.cornerJoin,
+          ...(p.cornerJoin === 'miter' && {
+            'stroke-miterlimit': strokeMiterLimit,
+          }),
+        })
+      );
+    }
+    return { opacity };
   },
   drawGuides(layer, p) {
     const petals = placedPetals(p);

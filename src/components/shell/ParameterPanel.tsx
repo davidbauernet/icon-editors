@@ -1,10 +1,11 @@
 import { component$, type QRL } from '@qwik.dev/core';
 import { getDesign } from '~/designs';
-import { AngleDial } from '~/designs/sticker-icon-study/controls/AngleDial';
-import { ProfileEditor } from '~/designs/sticker-icon-study/controls/ProfileEditor';
-import { TransitionGraph } from '~/designs/sticker-icon-study/controls/TransitionGraph';
-import type { StickerIconParams } from '~/designs/sticker-icon-study/geometry';
-import '~/designs/sticker-icon-study/styles.css';
+import { AngleDial } from '~/designs/flower-icon/controls/AngleDial';
+import { ProfileEditor } from '~/designs/flower-icon/controls/ProfileEditor';
+import { SuperPetalViewer } from '~/designs/flower-icon/controls/SuperPetalViewer';
+import { TransitionGraph } from '~/designs/flower-icon/controls/TransitionGraph';
+import type { StickerIconParams } from '~/designs/flower-icon/geometry';
+import '~/designs/flower-icon/styles.css';
 import { computeBounds } from '~/lib/io';
 import type {
   LimitsMap,
@@ -19,9 +20,11 @@ export interface ParameterPanelProps {
   values: ParamRecord;
   extraState: ParamRecord;
   limits: LimitsMap;
+  highlightedPair: number | null;
   onChangeParam$: QRL<(key: string, value: unknown, historyTag?: string) => void>;
   onBatchChange$: QRL<(changes: ParamRecord, historyTag?: string) => void>;
   onUpdateExtra$: QRL<(nextExtra: ParamRecord) => void>;
+  onHighlightPair$: QRL<(pairIndex: number | null) => void>;
   onHoverHelp$: QRL<(key: string | null) => void>;
 }
 
@@ -40,8 +43,10 @@ export const ParameterPanel = component$<ParameterPanelProps>(
     values,
     extraState,
     limits,
+    highlightedPair,
     onChangeParam$,
     onUpdateExtra$,
+    onHighlightPair$,
     onHoverHelp$,
   }) => {
     const design = getDesign(designId);
@@ -191,7 +196,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
       }
 
       if (param.type === 'custom') {
-        if (param.widget === 'sticker-angle-dial') {
+        if (param.widget === 'flower-angle-dial') {
           return (
             <div
               key={paramKey}
@@ -200,12 +205,14 @@ export const ParameterPanel = component$<ParameterPanelProps>(
             >
               <AngleDial
                 values={values as StickerIconParams}
+                highlightedPair={highlightedPair}
                 onChange$={(next, tag) => onChangeParam$(paramKey, next, tag)}
+                onHighlightPair$={onHighlightPair$}
               />
             </div>
           );
         }
-        if (param.widget === 'sticker-profile-editor') {
+        if (param.widget === 'flower-profile-editor') {
           return (
             <div
               key={paramKey}
@@ -225,7 +232,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
             </div>
           );
         }
-        if (param.widget === 'sticker-transition-graph') {
+        if (param.widget === 'flower-transition-graph') {
           return (
             <div
               key={paramKey}
@@ -234,7 +241,9 @@ export const ParameterPanel = component$<ParameterPanelProps>(
             >
               <TransitionGraph
                 values={values as StickerIconParams}
+                highlightedPair={highlightedPair}
                 onChange$={(next, tag) => onChangeParam$(paramKey, next, tag)}
+                onHighlightPair$={onHighlightPair$}
               />
             </div>
           );
@@ -253,9 +262,22 @@ export const ParameterPanel = component$<ParameterPanelProps>(
       return (
         <section key={section.label} class="parameter-section">
           <h3>{section.label}</h3>
-          <div class={section.inline ? 'inline-controls' : undefined}>
-            {section.parameters.map((param) => renderParameter(param))}
-          </div>
+          {section.widget === 'flower-super-petal' ? (
+            <div
+              onMouseEnter$={() => onHoverHelp$('superPetal')}
+              onMouseLeave$={() => onHoverHelp$(null)}
+            >
+              <SuperPetalViewer
+                values={values as StickerIconParams}
+                highlightedPair={highlightedPair}
+                onHighlightPair$={onHighlightPair$}
+              />
+            </div>
+          ) : (
+            <div class={section.inline ? 'inline-controls' : undefined}>
+              {section.parameters.map((param) => renderParameter(param))}
+            </div>
+          )}
           {extra && (
             <details class="section-details">
               <summary>{extra.summary}</summary>

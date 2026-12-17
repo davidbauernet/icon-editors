@@ -1,12 +1,12 @@
 import type { IconDesign } from '~/lib/types';
 import { accountIconDesign } from './account-icon';
 import { bagIconDesign } from './bag-icon';
+import { flowerIconDesign } from './flower-icon';
 import { homeIconDesign } from './home-icon';
-import { stickerIconStudyDesign } from './sticker-icon-study';
 
 const DESIGNS: IconDesign<any, any>[] = [
   homeIconDesign,
-  stickerIconStudyDesign,
+  flowerIconDesign,
   bagIconDesign,
   accountIconDesign,
 ];
