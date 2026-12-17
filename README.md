@@ -26,4 +26,7 @@ bun test           # Run Vitest geometry & round-trip parity tests
 bun run build      # Production build (client + SSR preview)
 ```
 
-To add a new icon editor, see [docs/ADDING-AN-EDITOR.md](docs/ADDING-AN-EDITOR.md).
+## Documentation
+
+- [Adding a New Icon Editor](docs/ADDING-AN-EDITOR.md) covers defining, registering, and testing an editor.
+- [Designing Icon Editor Controls](docs/DESIGNING-CONTROLS.md) covers choosing controls and checking their interactions.

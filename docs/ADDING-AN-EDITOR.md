@@ -2,6 +2,8 @@
 
 This guide replaces the old single-file `parameterized-icon-template` workflow. Every editor in this repository shares the same Qwik 2.0 shell (`IconEditorShell`), so adding a new icon requires only a typed design module and a one-line registry entry.
 
+See [Designing Icon Editor Controls](DESIGNING-CONTROLS.md) for interaction patterns and review checks.
+
 ## Steps
 
 1. **Copy the starter template**: Duplicate [`src/designs/_template.ts`](../src/designs/_template.ts) to `src/designs/<your-icon>.ts`.
