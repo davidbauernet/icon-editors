@@ -7,7 +7,7 @@ import {
 } from '@qwik.dev/core';
 import { Link, useLocation } from '@qwik.dev/router';
 import { listDesigns } from '~/designs';
-import { safeGetItem, safeSetItem, THEME_STORAGE_KEY } from '~/lib/storage';
+import { safeSetItem, THEME_STORAGE_KEY } from '~/lib/storage';
 
 export default component$(() => {
   const loc = useLocation();
@@ -15,16 +15,10 @@ export default component$(() => {
   const designs = listDesigns();
 
   useVisibleTask$(() => {
-    const saved = safeGetItem(THEME_STORAGE_KEY);
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const resolved: 'light' | 'dark' =
-      saved === 'light' || saved === 'dark'
-        ? saved
-        : prefersDark
-          ? 'dark'
-          : 'light';
-    theme.value = resolved;
-    document.documentElement.dataset.theme = resolved;
+    const current = document.documentElement.dataset.theme;
+    if (current === 'dark' || current === 'light') {
+      theme.value = current;
+    }
   });
 
   const setTheme = $((next: 'light' | 'dark') => {
