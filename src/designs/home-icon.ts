@@ -63,7 +63,6 @@ interface RoofFrame {
   sine: number;
   baseY: number;
   wallTop: number;
-  apexY: number;
   apexCornerY: number;
   eaveY: number;
 }
@@ -90,7 +89,6 @@ function roofFrame(p: HomeIconParams): RoofFrame {
     sine,
     baseY,
     wallTop,
-    apexY,
     apexCornerY: apexY - radius * inverseCosine,
     eaveY,
   };
@@ -185,11 +183,6 @@ function rangeEdge(
 
 function svgCoordinates(x: number, y: number): string {
   return `${roundNumber(x)} ${roundNumber(y)}`;
-}
-
-function roofCenterline({ eaveX, eaveY, apexY }: RoofFrame): string {
-  const point = svgCoordinates;
-  return `M ${point(-eaveX, eaveY)} L ${point(0, apexY)} L ${point(eaveX, eaveY)}`;
 }
 
 type Point = [x: number, y: number];
@@ -476,7 +469,7 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
           'roofRise',
           'Roof rise',
           42,
-          'Raises the peak above the eave centers.',
+          'Sets the rise of the roof slopes from the eave centers.',
           'The peak must fit inside the canvas, and the eaves must stay above the base.'
         ),
         distance(
@@ -669,7 +662,7 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
   },
   drawGuides(layer, p) {
     const shape = homeGeometry(p);
-    const { eaveX, eaveY, wallX, wallTop, doorTop, springY, apex, join, leftBase, rightBase } = shape;
+    const { eaveX, eaveY, wallX, wallTop, baseY, doorRadius, doorTop, springY, apex, join, leftBase, rightBase } = shape;
     const leftJoin: CurvePoints = {
       start: [-wallX, join.wallY],
       corner: [-wallX, wallTop],
@@ -681,15 +674,14 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
       end: [wallX, join.wallY],
     };
     const point = svgCoordinates;
-    const doorSpring = `M ${point(-p.doorWidth / 2, springY)} H ${roundNumber(p.doorWidth / 2)}`;
     layer.append(
       svgNode('path', {
-        d: `${roofCenterline(shape)} ${doorSpring}`,
+        d: `M ${point(-doorRadius, springY)} H ${roundNumber(doorRadius)} M ${point(0, doorTop)} V ${roundNumber(baseY)}`,
         class: 'construction',
       }),
       curveGuides(apex, [
         ['I', 'Apex curve start on left slope', -4, 1.5],
-        ['A', 'Roof apex', 0, -3],
+        ['A', 'Apex curve control point', 0, -3],
         ['J', 'Apex curve end on right slope', 4, 1.5],
       ], p.apexCurveOffset > 0),
       curveGuides(leftJoin, [
@@ -712,9 +704,12 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
         ['G', 'Right base corner', 2, 5],
         ['R', 'Right base curve end on wall', 4, 0.5],
       ], p.curveOffset > 0),
-      guideMarker([-eaveX, eaveY], ['B', 'Left eave', 3, 5]),
-      guideMarker([eaveX, eaveY], ['C', 'Right eave', -3, 5]),
-      guideMarker([0, doorTop], ['H', 'Door arch apex', 3, -2.5])
+      guideMarker([-eaveX, eaveY], ['B', 'Left eave tip center', 3, 5]),
+      guideMarker([eaveX, eaveY], ['C', 'Right eave tip center', -3, 5]),
+      guideMarker([0, doorTop], ['H', 'Door height top at arch apex', 3, -2.5]),
+      guideMarker([-doorRadius, springY], ['S', 'Door width at left jamb centerline', -3.5, 2]),
+      guideMarker([doorRadius, springY], ['T', 'Door width at right jamb centerline', 3.5, 2]),
+      guideMarker([0, baseY], ['U', 'Door height bottom at base centerline', 4, 5])
     );
   },
 };

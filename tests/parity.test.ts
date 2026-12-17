@@ -115,12 +115,12 @@ describe('editor-specific geometry and edge cases', () => {
     const apex = svg.match(/L (-[\d.]+ -[\d.]+) Q (0 -[\d.]+) ([\d.]+ -[\d.]+)/);
     expect(apex).not.toBeNull();
     expect(guides).toContain(`M ${apex?.[1]} L ${apex?.[2]} L ${apex?.[3]}`);
-    expect(guides.match(/class="construction-marker"/g)).toHaveLength(18);
+    expect(guides.match(/class="construction-marker"/g)).toHaveLength(21);
     expect(svg).not.toContain('construction-marker');
     expect(importSettingsFromText(homeIconDesign, svg)).toEqual(settings);
 
     const sharp = { ...settings, apexCurveOffset: 0, eaveJoinRadius: 0, curveOffset: 0 };
-    expect(buildGuidesMarkup(homeIconDesign, sharp).match(/class="construction-marker"/g)).toHaveLength(8);
+    expect(buildGuidesMarkup(homeIconDesign, sharp).match(/class="construction-marker"/g)).toHaveLength(11);
     expect(buildArtworkInnerMarkup(homeIconDesign, sharp)).not.toContain(' Q ');
   });
 
@@ -140,6 +140,12 @@ describe('editor-specific geometry and edge cases', () => {
     expect(highlight('eaveJoinRadius').match(/ A 4 4 0 0 0 /g)).toHaveLength(2);
 
     expect(buildExportSvg(homeIconDesign, settings)).not.toContain('parameter-highlight');
+  });
+
+  it('home-icon: measures door width and height along the guide centerlines', () => {
+    const settings = getDefaults(homeIconDesign) as HomeIconParams;
+    const guides = buildGuidesMarkup(homeIconDesign, settings);
+    expect(guides).toContain('M -11 33 H 11 M 0 22 V 58');
   });
 
   it('home-icon: fits the apex offset when the roof slopes get shorter', () => {
