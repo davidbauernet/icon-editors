@@ -6,7 +6,7 @@ import { bagIconDesign } from '~/designs/bag-icon';
 import { flowerIconDesign } from '~/designs/flower-icon';
 import { homeIconDesign, type HomeIconParams } from '~/designs/home-icon';
 import { computeBounds, getAllParameters, getDefaults, importSettingsFromText, validateSettings } from '~/lib/io';
-import { buildArtworkInnerMarkup, buildExportSvg, buildGuidesMarkup } from '~/lib/svg';
+import { buildArtworkInnerMarkup, buildExportSvg, buildGuidesMarkup, serializeChildren, svgNode } from '~/lib/svg';
 
 describe('design registry', () => {
   it('registers all four active icon editors', () => {
@@ -122,6 +122,24 @@ describe('editor-specific geometry and edge cases', () => {
     const sharp = { ...settings, apexCurveOffset: 0, eaveJoinRadius: 0, curveOffset: 0 };
     expect(buildGuidesMarkup(homeIconDesign, sharp).match(/class="construction-marker"/g)).toHaveLength(8);
     expect(buildArtworkInnerMarkup(homeIconDesign, sharp)).not.toContain(' Q ');
+  });
+
+  it('home-icon: highlights the active parameter geometry', () => {
+    const settings = getDefaults(homeIconDesign) as HomeIconParams;
+    const highlight = (key: string) => {
+      const layer = svgNode('g');
+      homeIconDesign.drawParameterHighlight!(layer, settings, key);
+      return serializeChildren(layer);
+    };
+
+    expect(highlight('lineWeight').match(/class="parameter-highlight"/g)).toHaveLength(3);
+    expect(highlight('doorWidth')).toContain('d="M -11 60 V 33 A 11 11 0 0 1 11 33 V 60"');
+    expect(highlight('apexCurveOffset')).toContain(' Q 0 ');
+    expect(highlight('eaveJoinRadius').match(/class="parameter-highlight"/g)).toHaveLength(2);
+    settings.eaveJoinRadius = 4;
+    expect(highlight('eaveJoinRadius').match(/ A 4 4 0 0 0 /g)).toHaveLength(2);
+
+    expect(buildExportSvg(homeIconDesign, settings)).not.toContain('parameter-highlight');
   });
 
   it('home-icon: fits the apex offset when the roof slopes get shorter', () => {

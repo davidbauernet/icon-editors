@@ -264,7 +264,7 @@ function eaveJoin(p: HomeIconParams, roof: RoofFrame): EaveJoin {
   };
 }
 
-function roofPath(frame: RoofFrame, apex: CurvePoints, join: EaveJoin, apexOffset: number): string {
+function roofPaths(frame: RoofFrame, apex: CurvePoints, join: EaveJoin, apexOffset: number) {
   const {
     radius, eaveX, eaveY, sine, inverseCosine, wallX,
   } = frame;
@@ -276,20 +276,24 @@ function roofPath(frame: RoofFrame, apex: CurvePoints, join: EaveJoin, apexOffse
   const joinArc = `A ${joinRadius} ${joinRadius} 0 0 0`;
   const tipX = join.onTip ? join.eaveX : eaveX - offsetX;
   const tipY = join.onTip ? join.eaveY : eaveY + offsetY;
-  return [
+  const leftJoin = joinRadius && `${joinArc} ${point(-join.eaveX, join.eaveY)}`;
+  const rightJoin = joinRadius && `${joinArc} ${point(wallX, join.wallY)}`;
+  const leftTip = `${arc} ${point(-eaveX - radius, eaveY)} ${arc} ${point(-eaveX - offsetX, eaveY - offsetY)}`;
+  const rightTip = `${arc} ${point(eaveX + radius, eaveY)} ${arc} ${point(tipX, tipY)}`;
+  const peak = apexOffset > 0 && `Q ${point(...apex.corner)} ${point(...apex.end)}`;
+  const roof = [
     `M ${point(-wallX, join.wallY)}`,
-    joinRadius && `${joinArc} ${point(-join.eaveX, join.eaveY)}`,
+    leftJoin,
     !join.onTip && `L ${point(-tipX, tipY)}`,
-    `${arc} ${point(-eaveX - radius, eaveY)}`,
-    `${arc} ${point(-eaveX - offsetX, eaveY - offsetY)}`,
+    leftTip,
     `L ${point(...apex.start)}`,
-    apexOffset > 0 && `Q ${point(...apex.corner)} ${point(...apex.end)}`,
+    peak,
     `L ${point(eaveX + offsetX, eaveY - offsetY)}`,
-    `${arc} ${point(eaveX + radius, eaveY)}`,
-    `${arc} ${point(tipX, tipY)}`,
+    rightTip,
     !join.onTip && `L ${point(join.eaveX, join.eaveY)}`,
-    joinRadius && `${joinArc} ${point(wallX, join.wallY)}`,
+    rightJoin,
   ].filter(Boolean).join(' ');
+  return { roof, peak, leftJoin, rightJoin, tipX };
 }
 
 function homeGeometry(p: HomeIconParams) {
@@ -298,7 +302,7 @@ function homeGeometry(p: HomeIconParams) {
   const point = svgCoordinates;
   const join = eaveJoin(p, frame);
   const apex = apexCurve(p.apexCurveOffset, frame);
-  const roof = roofPath(frame, apex, join, p.apexCurveOffset);
+  const roof = roofPaths(frame, apex, join, p.apexCurveOffset);
   const corner = p.curveOffset;
   const leftBase: CurvePoints = {
     start: [-wallX, baseY - corner],
@@ -326,7 +330,64 @@ function homeGeometry(p: HomeIconParams) {
   const door =
     `M ${point(-doorRadius, halfCanvas)} V ${roundNumber(springY)} ` +
     `A ${doorRadius} ${doorRadius} 0 0 1 ${point(doorRadius, springY)} V ${halfCanvas}`;
-  return { ...frame, roof, walls, door, apex, join, leftBase, rightBase, doorTop, springY };
+  return { ...frame, ...roof, walls, door, apex, join, leftBase, rightBase, doorRadius, doorTop, springY };
+}
+
+function parameterPaths(p: HomeIconParams, shape: ReturnType<typeof homeGeometry>, key: string): string[] {
+  const { roof, walls, door, apex, peak, join, leftJoin, rightJoin, wallX, baseY, leftBase, rightBase } = shape;
+  const point = svgCoordinates;
+  const localLength = 4;
+
+  switch (key) {
+    case 'color':
+    case 'lineWeight':
+      return [roof, walls, door];
+    case 'roofRise':
+    case 'roofBand':
+      return [roof];
+    case 'eaveOverhang':
+    case 'wallHeight':
+      return [roof, walls];
+    case 'apexCurveOffset': {
+      if (peak) return [`M ${point(...apex.start)} ${peak}`];
+      // At zero, show the short runs that the curve would replace.
+      const { start, corner, end } = apexCurve(localLength, shape);
+      return [`M ${point(...start)} L ${point(...corner)} L ${point(...end)}`];
+    }
+    case 'eaveJoinRadius': {
+      if (leftJoin && rightJoin) {
+        return [
+          `M ${point(-wallX, join.wallY)} ${leftJoin}`,
+          `M ${point(join.eaveX, join.eaveY)} ${rightJoin}`,
+        ];
+      }
+      const run = Math.max(0, Math.min(localLength / shape.inverseCosine, shape.tipX - wallX));
+      const endX = wallX + run;
+      const endY = join.wallY + run * shape.slope;
+      const wallY = Math.min(join.wallY + localLength, leftBase.start[1]);
+      return [-1, 1].map((side) =>
+        `M ${point(side * wallX, wallY)} V ${roundNumber(join.wallY)} L ${point(side * endX, endY)}`
+      );
+    }
+    case 'curveOffset':
+    case 'bottomCorners': {
+      if (p.curveOffset > 0) {
+        return [leftBase, rightBase].map(({ start, corner, end }) =>
+          `M ${point(...start)} Q ${point(...corner)} ${point(...end)}`
+        );
+      }
+      const wallY = Math.max(join.wallY, baseY - localLength);
+      const baseX = Math.max(shape.doorRadius, wallX - localLength);
+      return [-1, 1].map((side) =>
+        `M ${point(side * wallX, wallY)} V ${roundNumber(baseY)} H ${roundNumber(side * baseX)}`
+      );
+    }
+    case 'doorWidth':
+    case 'doorHeight':
+      return [door];
+    default:
+      return [];
+  }
 }
 
 type GuideLabel = [letter: string, title: string, dx: number, dy: number];
@@ -591,6 +652,20 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
       }),
       svgNode('path', { ...outline, d: door })
     );
+  },
+  drawParameterHighlight(layer, p, key) {
+    const shape = homeGeometry(p);
+    const squareBase = p.curveOffset === 0 && p.bottomCorners === 'square';
+    for (const d of parameterPaths(p, shape, key)) {
+      const isBase = d === shape.walls || key === 'curveOffset' || key === 'bottomCorners';
+      layer.append(svgNode('path', {
+        class: 'parameter-highlight',
+        d,
+        fill: 'none',
+        'stroke-width': p.lineWeight,
+        'stroke-linejoin': squareBase && isBase ? 'miter' : 'round',
+      }));
+    }
   },
   drawGuides(layer, p) {
     const shape = homeGeometry(p);
