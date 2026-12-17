@@ -721,17 +721,21 @@
 }
 
 @media (max-width: 780px) {
+  :root:has(.workspace) {
+    --mobile-preview-height: min(62svh, 420px);
+    scroll-padding-top: calc(var(--nav-height) + var(--mobile-preview-height));
+  }
+
   .workspace {
     flex-direction: column;
     min-height: calc(100dvh - var(--nav-height));
   }
 
   .preview-column {
-    position: relative;
-    top: auto;
+    z-index: 2;
     flex: none;
     width: 100%;
-    height: min(62vh, 420px);
+    height: var(--mobile-preview-height);
   }
 
   .preview {
