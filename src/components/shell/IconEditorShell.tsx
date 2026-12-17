@@ -390,7 +390,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
         (p) => p.key === state.activeHelp
       );
       if (param) {
-        if (param.type === 'number') {
+        if (param.type === 'number' && !param.isDisabled?.(state.values)) {
           const { min, max } = computeBounds(param, limits);
           const unit = param.unit ? ` ${param.unit}` : '';
           const rangeText =

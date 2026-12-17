@@ -16,6 +16,7 @@ export interface NumberParameter extends BaseParameter {
   step: number;
   unit?: string;
   initial: number;
+  isDisabled?: (values: ParamRecord) => boolean;
   /** Optional display-only readout formatter instead of a numeric input box (e.g. bag-icon sideAngle) */
   readoutOnly?: boolean;
   formatReadout?: (value: number) => string;

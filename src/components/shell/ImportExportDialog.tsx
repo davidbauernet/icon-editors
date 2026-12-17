@@ -36,7 +36,7 @@ export const ImportExportDialog = component$<ImportExportDialogProps>(
       } else if (dialog.open) {
         dialog.close();
       }
-    });
+    }, { strategy: 'document-ready' });
 
     const handleCopy = $(async () => {
       try {

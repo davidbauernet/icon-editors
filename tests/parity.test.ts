@@ -4,9 +4,9 @@ import { roundedShapeTemplate } from '~/designs/_template';
 import { accountIconDesign } from '~/designs/account-icon';
 import { bagIconDesign } from '~/designs/bag-icon';
 import { flowerIconDesign } from '~/designs/flower-icon';
-import { homeIconDesign } from '~/designs/home-icon';
-import { getDefaults, importSettingsFromText, validateSettings } from '~/lib/io';
-import { buildExportSvg, buildGuidesMarkup } from '~/lib/svg';
+import { homeIconDesign, type HomeIconParams } from '~/designs/home-icon';
+import { computeBounds, getAllParameters, getDefaults, importSettingsFromText, validateSettings } from '~/lib/io';
+import { buildArtworkInnerMarkup, buildExportSvg, buildGuidesMarkup } from '~/lib/svg';
 
 describe('design registry', () => {
   it('registers all four active icon editors', () => {
@@ -69,11 +69,10 @@ describe('editor-specific geometry and edge cases', () => {
     expect(importSettingsFromText(accountIconDesign, svg)).toEqual(filled);
   });
 
-  it('home-icon: supports single-line roof and square bottom corners', () => {
+  it('home-icon: supports square bottom corners', () => {
     const defaults = getDefaults(homeIconDesign);
     const next = validateSettings(homeIconDesign, {
       ...defaults,
-      roofStyle: 'single',
       curveOffset: 0,
       bottomCorners: 'square',
     });
@@ -81,6 +80,74 @@ describe('editor-specific geometry and edge cases', () => {
     expect(svg).toContain('stroke-linecap="round"');
     expect(svg).toContain('stroke-linejoin="miter"');
     expect(importSettingsFromText(homeIconDesign, svg)).toEqual(next);
+  });
+
+  it('home-icon: rounds both eave joins at the chosen radius', () => {
+    const corner = getDefaults(homeIconDesign);
+    const smooth = validateSettings(homeIconDesign, { ...corner, eaveJoinRadius: 2.3 });
+    const joinArc = / A ([\d.]+) [\d.]+ 0 0 0 /g;
+    const joinRadii = (settings: typeof corner) =>
+      Array.from(
+        buildArtworkInnerMarkup(homeIconDesign, settings).matchAll(joinArc),
+        (arc) => Number(arc[1])
+      );
+
+    expect(buildArtworkInnerMarkup(homeIconDesign, corner)).not.toMatch(joinArc);
+    expect(joinRadii(smooth)).toEqual([2.3, 2.3]);
+    const shortEaves = validateSettings(homeIconDesign, {
+      ...corner,
+      eaveJoinRadius: 4,
+      eaveOverhang: 9,
+    });
+    expect(joinRadii(shortEaves)).toEqual([4, 4]);
+    const svg = buildExportSvg(homeIconDesign, smooth);
+    expect(importSettingsFromText(homeIconDesign, svg)).toEqual(smooth);
+  });
+
+  it('home-icon: draws the apex curve and shows three construction points per active curve', () => {
+    const settings = validateSettings(homeIconDesign, {
+      ...getDefaults(homeIconDesign),
+      apexCurveOffset: 10,
+      eaveJoinRadius: 4,
+    });
+    const guides = buildGuidesMarkup(homeIconDesign, settings);
+    const svg = buildExportSvg(homeIconDesign, settings);
+    const apex = svg.match(/L (-[\d.]+ -[\d.]+) Q (0 -[\d.]+) ([\d.]+ -[\d.]+)/);
+    expect(apex).not.toBeNull();
+    expect(guides).toContain(`M ${apex?.[1]} L ${apex?.[2]} L ${apex?.[3]}`);
+    expect(guides.match(/class="construction-marker"/g)).toHaveLength(18);
+    expect(svg).not.toContain('construction-marker');
+    expect(importSettingsFromText(homeIconDesign, svg)).toEqual(settings);
+
+    const sharp = { ...settings, apexCurveOffset: 0, eaveJoinRadius: 0, curveOffset: 0 };
+    expect(buildGuidesMarkup(homeIconDesign, sharp).match(/class="construction-marker"/g)).toHaveLength(8);
+    expect(buildArtworkInnerMarkup(homeIconDesign, sharp)).not.toContain(' Q ');
+  });
+
+  it('home-icon: fits the apex offset when the roof slopes get shorter', () => {
+    const settings = getDefaults(homeIconDesign) as HomeIconParams;
+    const param = getAllParameters(homeIconDesign).find((p) => p.key === 'apexCurveOffset');
+    if (param?.type !== 'number') throw new Error('Expected an apex curve offset control.');
+    settings.apexCurveOffset = computeBounds(param, homeIconDesign.limits!(settings)).max;
+    settings.roofRise = 12;
+    const { max } = computeBounds(param, homeIconDesign.limits!(settings));
+    expect(settings.apexCurveOffset).toBeGreaterThan(max);
+    homeIconDesign.fit!(settings, 'roofRise');
+    expect(settings.apexCurveOffset).toBe(max);
+    expect(validateSettings(homeIconDesign, settings)).toEqual(settings);
+  });
+
+  it('home-icon: fits the eave join radius when the bottom curve grows', () => {
+    const settings = validateSettings(homeIconDesign, {
+      ...getDefaults(homeIconDesign),
+      eaveJoinRadius: 12,
+    }) as HomeIconParams;
+    settings.curveOffset = 31;
+    expect(() => validateSettings(homeIconDesign, settings)).toThrow(/Eave join radius/);
+    homeIconDesign.fit!(settings, 'curveOffset');
+    expect(settings.eaveJoinRadius).toBeGreaterThan(0);
+    expect(settings.eaveJoinRadius).toBeLessThan(12);
+    expect(validateSettings(homeIconDesign, settings)).toEqual(settings);
   });
 
   it('bag-icon: supports outlined mode, square corners, and handle measurements', () => {

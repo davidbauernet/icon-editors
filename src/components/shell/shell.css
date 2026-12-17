@@ -262,6 +262,20 @@
   stroke-width: 0.4;
 }
 
+.construction-marker {
+  cursor: help;
+}
+
+.construction-label {
+  fill: var(--ink);
+  stroke: var(--stage);
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-size: 3.4px;
+  font-weight: 500;
+}
+
 .curve-control-point {
   fill: #aa5837;
 }
@@ -507,7 +521,7 @@
   outline-offset: 2px;
 }
 
-.option-row[aria-disabled="true"] {
+.option-row[aria-disabled="true"] > :not(.hint) {
   opacity: 0.45;
 }
 
@@ -517,6 +531,11 @@
 
 .control {
   margin-bottom: 18px;
+}
+
+.control.is-disabled .control-top,
+.control.is-disabled input[type="range"] {
+  opacity: 0.55;
 }
 
 .control-top {
@@ -561,6 +580,10 @@
   color: var(--muted);
   font-size: 11px;
   line-height: 1.5;
+}
+
+.option-row > .hint {
+  flex-basis: 100%;
 }
 
 .section-details {

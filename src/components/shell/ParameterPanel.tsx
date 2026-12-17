@@ -56,12 +56,12 @@ export const ParameterPanel = component$<ParameterPanelProps>(
       const paramKey = param.key;
       const { min, max } = computeBounds(param, limits);
       const current = Number(values[paramKey]);
-      const disabled = min >= max;
+      const disabled = min >= max || Boolean(param.isDisabled?.(values));
 
       return (
         <div
           key={paramKey}
-          class="control"
+          class={{ control: true, 'is-disabled': disabled }}
           onMouseEnter$={() => onHoverHelp$(paramKey)}
           onMouseLeave$={() => onHoverHelp$(null)}
           onFocusIn$={() => onHoverHelp$(paramKey)}
@@ -87,10 +87,24 @@ export const ParameterPanel = component$<ParameterPanelProps>(
                   aria-label={param.label}
                   value={formatNumberInput(current, param.step)}
                   onInput$={(_, el) => {
-                    const num = Number(el.value);
-                    if (!Number.isFinite(num)) return;
-                    if (num < min - 1e-8 || num > max + 1e-8) return;
-                    onChangeParam$(paramKey, num, paramKey);
+                    const num = el.valueAsNumber;
+                    if (el.validity.valid && Number.isFinite(num)) {
+                      onChangeParam$(paramKey, num, paramKey);
+                    }
+                  }}
+                  onChange$={(_, el) => {
+                    const step = Number(el.step);
+                    const num = el.valueAsNumber;
+                    if (!Number.isFinite(num)) {
+                      el.value = formatNumberInput(Number(values[paramKey]), step);
+                      return;
+                    }
+                    if (el.validity.valid) return;
+
+                    const nearestStep = Math.round((num - min) / step + 1e-8);
+                    const next = Math.min(max, Math.max(min, min + nearestStep * step));
+                    el.value = formatNumberInput(next, step);
+                    onChangeParam$(paramKey, Number(el.value), paramKey);
                   }}
                 />
                 {param.unit && <span aria-hidden="true">{param.unit}</span>}
@@ -127,12 +141,14 @@ export const ParameterPanel = component$<ParameterPanelProps>(
       if (param.type === 'choice') {
         const disabled = param.isDisabled ? param.isDisabled(values) : false;
         const current = String(values[paramKey]);
+        const hintId = `param-${paramKey}-hint`;
         return (
           <div
             key={paramKey}
             class={param.hideLabel ? 'option-group' : 'option-group option-row'}
             role="radiogroup"
             aria-label={param.label}
+            aria-describedby={param.hint ? hintId : undefined}
             aria-disabled={disabled ? 'true' : undefined}
             onMouseEnter$={() => onHoverHelp$(paramKey)}
             onMouseLeave$={() => onHoverHelp$(null)}
@@ -155,6 +171,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
                 </label>
               ))}
             </div>
+            {param.hint && <p class="hint" id={hintId}>{param.hint}</p>}
           </div>
         );
       }
