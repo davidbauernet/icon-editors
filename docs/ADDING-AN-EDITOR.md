@@ -1,6 +1,6 @@
 # Adding a New Icon Editor
 
-This guide replaces the old single-file `parameterized-icon-template` workflow. Every editor in this repository shares the same Qwik 2.0 shell (`IconEditorShell`), so adding a new icon requires only a typed design module and a one-line registry entry.
+Every editor in this repository shares the same Qwik 2.0 shell (`IconEditorShell`), so adding a new icon requires only a typed design module and a one-line registry entry.
 
 See [Designing Icon Editor Controls](DESIGNING-CONTROLS.md) for interaction patterns and review checks.
 
@@ -18,5 +18,5 @@ See [Designing Icon Editor Controls](DESIGNING-CONTROLS.md) for interaction patt
    - The canvas is `120 × 120` with a centered `viewBox="-60 -60 120 120"`.
    - Append SVG elements via `svgNode(tag, attributes)` from `~/lib/svg`.
    - Put construction marks in `drawGuides(layer, p)` so they appear only in the preview stage and stay out of SVG exports.
-5. **Register the design**: Import and add your design to `DESIGNS` in [`src/designs/index.ts`](../src/designs/index.ts). It automatically appears in the `/` gallery, the top navigation bar, and its own `/<id>/` route.
+5. **Register the design**: Import and add your design to `DESIGNS` in [`src/designs/index.ts`](../src/designs/index.ts). It automatically appears in the `/` gallery and its own `/<id>/` route.
 6. **Add tests**: Add default-render and round-trip assertions in `tests/parity.test.ts` and run `bun test`.
