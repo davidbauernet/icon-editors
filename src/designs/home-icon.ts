@@ -285,11 +285,15 @@ function roofPaths(frame: RoofFrame, apex: CurvePoints, join: EaveJoin, apexOffs
   const joinArc = `A ${joinRadius} ${joinRadius} 0 0 0`;
   const tipX = join.onTip ? join.eaveX : eaveX - offsetX;
   const tipY = join.onTip ? join.eaveY : eaveY + offsetY;
+  const leftTipEntry: Point = [-tipX, tipY];
+  const leftTipExit: Point = [-eaveX - offsetX, eaveY - offsetY];
+  const rightTipEntry: Point = [eaveX + offsetX, eaveY - offsetY];
+  const rightTipExit: Point = [tipX, tipY];
   const leftJoin = joinRadius && `${joinArc} ${point(-join.eaveX, join.eaveY)}`;
   const rightJoin = joinRadius && `${joinArc} ${point(wallX, join.wallY)}`;
   const leftTipBottom = `${arc} ${point(-eaveX - radius, eaveY)}`;
-  const rightTipBottom = `${arc} ${point(tipX, tipY)}`;
-  const leftUnderEave = `L ${point(-tipX, tipY)}`;
+  const rightTipBottom = `${arc} ${point(...rightTipExit)}`;
+  const leftUnderEave = `L ${point(...leftTipEntry)}`;
   const rightUnderEave = `L ${point(join.eaveX, join.eaveY)}`;
   const peak = apexOffset > 0 && quadraticCurve(apex);
   const roof = [
@@ -297,10 +301,10 @@ function roofPaths(frame: RoofFrame, apex: CurvePoints, join: EaveJoin, apexOffs
     leftJoin,
     !join.onTip && leftUnderEave,
     leftTipBottom,
-    `${arc} ${point(-eaveX - offsetX, eaveY - offsetY)}`,
+    `${arc} ${point(...leftTipExit)}`,
     `L ${point(...apex.start)}`,
     peak,
-    `L ${point(eaveX + offsetX, eaveY - offsetY)}`,
+    `L ${point(...rightTipEntry)}`,
     `${arc} ${point(eaveX + radius, eaveY)}`,
     rightTipBottom,
     !join.onTip && rightUnderEave,
@@ -315,9 +319,12 @@ function roofPaths(frame: RoofFrame, apex: CurvePoints, join: EaveJoin, apexOffs
       ]
     : [
         `M ${point(-join.eaveX, join.eaveY)} ${leftUnderEave}`,
-        `M ${point(tipX, tipY)} ${rightUnderEave}`,
+        `M ${point(...rightTipExit)} ${rightUnderEave}`,
       ];
-  return { roof, peak, leftJoin, rightJoin, tipX, eaveUndersides };
+  return {
+    roof, peak, leftJoin, rightJoin, eaveUndersides,
+    leftTipEntry, leftTipExit, rightTipEntry, rightTipExit,
+  };
 }
 
 function homeGeometry(p: HomeIconParams) {
@@ -423,7 +430,7 @@ function parameterPaths(p: HomeIconParams, shape: ReturnType<typeof homeGeometry
           `M ${point(join.eaveX, join.eaveY)} ${rightJoin}`,
         ];
       }
-      const run = Math.max(0, Math.min(localLength / shape.inverseCosine, shape.tipX - wallX));
+      const run = Math.max(0, Math.min(localLength / shape.inverseCosine, shape.rightTipExit[0] - wallX));
       const endX = wallX + run;
       const endY = join.wallY + run * shape.slope;
       const wallY = Math.min(join.wallY + localLength, rightBase.start[1]);
@@ -498,14 +505,15 @@ function guideMarker([x, y]: Point, [letter, title, dx, dy]: GuideLabel, corner 
 function curveGuides(
   { start, corner, end }: CurvePoints,
   [startLabel, cornerLabel, endLabel]: [GuideLabel, GuideLabel, GuideLabel],
-  active: boolean
+  active: boolean,
+  tangentIntersection = corner
 ) {
   const group = svgNode('g', { class: 'construction-curve' });
   if (active) {
     const point = svgCoordinates;
     group.append(
       svgNode('path', {
-        d: `M ${point(...start)} L ${point(...corner)} L ${point(...end)}`,
+        d: `M ${point(...start)} L ${point(...tangentIntersection)} L ${point(...end)}`,
         class: 'construction',
       }),
       guideMarker(start, startLabel),
@@ -739,6 +747,7 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
     const {
       eaveX, eaveY, wallX, wallTop, baseY, doorRadius, doorTop, springY,
       apex, join, leftBase, rightBase, leftDoor, rightDoor,
+      leftTipEntry, leftTipExit, rightTipEntry, rightTipExit,
     } = shape;
     const leftJoin: CurvePoints = {
       start: [-wallX, join.wallY],
@@ -751,6 +760,13 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
       end: [wallX, join.wallY],
     };
     const point = svgCoordinates;
+    const tipMeetsJoin = point(...rightTipExit) === point(...rightJoin.start);
+    const tipMeetsWall = tipMeetsJoin && join.radius === 0;
+    // The common tangent at the tip is perpendicular to its radius. Extend
+    // it to the vertical wall tangent, keeping D and E as reference points.
+    const wallTangentY = join.onTip
+      ? join.eaveY - (join.eaveX - eaveX) * (wallX - join.eaveX) / (join.eaveY - eaveY)
+      : wallTop;
     layer.append(
       svgNode('path', {
         d: `M ${point(-doorRadius, springY)} H ${roundNumber(doorRadius)} M ${point(0, doorTop)} V ${roundNumber(baseY)}`,
@@ -763,14 +779,18 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
       ], p.apexCurveOffset > 0),
       curveGuides(leftJoin, [
         ['K', 'Left eave join start on wall', 4, 1.5],
-        ['D', 'Left wall top', 0, -3],
-        ['L', 'Left eave join end on roof', -3, 4],
-      ], p.eaveJoinRadius > 0),
+        ['D', tipMeetsWall ? 'Left wall top and eave tip entry' : 'Left wall top before rounding', 0, -3],
+        tipMeetsJoin
+          ? ['L', 'Left eave join end and tip entry', -2, 5]
+          : ['L', 'Left eave join end on underside', 3, 4],
+      ], p.eaveJoinRadius > 0, [-wallX, wallTangentY]),
       curveGuides(rightJoin, [
-        ['M', 'Right eave join start on roof', 3, 4],
-        ['E', 'Right wall top', 0, -3],
+        tipMeetsJoin
+          ? ['M', 'Right eave tip exit and join start', 2, 5]
+          : ['M', 'Right eave join start on underside', -3, 4],
+        ['E', tipMeetsWall ? 'Right wall top and eave tip exit' : 'Right wall top before rounding', 0, -3],
         ['N', 'Right eave join end on wall', -4, 1.5],
-      ], p.eaveJoinRadius > 0),
+      ], p.eaveJoinRadius > 0, [wallX, wallTangentY]),
       curveGuides(leftBase, [
         ['P', 'Left base curve start on base', 4, 5],
         ['F', 'Left base corner', -2, 5],
@@ -791,8 +811,12 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
         ['e', 'Right door bottom corner', 0, 5],
         ['f', 'Right door curve end on jamb', 3, -1.5],
       ], p.doorCurveOffset > 0),
-      guideMarker([-eaveX, eaveY], ['B', 'Left eave tip center', 3, 5]),
-      guideMarker([eaveX, eaveY], ['C', 'Right eave tip center', -3, 5]),
+      guideMarker([-eaveX, eaveY], ['B', 'Left eave tip center', -4.5, 1]),
+      guideMarker([eaveX, eaveY], ['C', 'Right eave tip center', 4.5, 1]),
+      !tipMeetsJoin && guideMarker(leftTipEntry, ['V', 'Left eave tip entry from underside', -2, 5]),
+      guideMarker(leftTipExit, ['W', 'Left eave tip exit onto upper roof slope', -3, -3]),
+      guideMarker(rightTipEntry, ['X', 'Right eave tip entry from upper roof slope', 3, -3]),
+      !tipMeetsJoin && guideMarker(rightTipExit, ['Y', 'Right eave tip exit to underside', 2, 5]),
       guideMarker([0, doorTop], ['H', 'Door height top at arch apex', 3, -2.5]),
       guideMarker([-doorRadius, springY], ['S', 'Door width at left jamb centerline', -3.5, 2]),
       guideMarker([doorRadius, springY], ['T', 'Door width at right jamb centerline', 3.5, 2]),

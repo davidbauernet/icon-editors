@@ -109,6 +109,45 @@ describe('editor-specific geometry and edge cases', () => {
     expect(importSettingsFromText(homeIconDesign, svg)).toEqual(smooth);
   });
 
+  it('home-icon: marks the entry and exit of each eave tip on the outline', () => {
+    const settings = getDefaults(homeIconDesign);
+    const guides = buildGuidesMarkup(homeIconDesign, settings);
+    const artwork = buildArtworkInnerMarkup(homeIconDesign, settings);
+    const markers = Array.from(
+      guides.matchAll(/<title>([^<]+)<\/title>\s*<circle class="construction-point" cx="([^"]+)" cy="([^"]+)"/g),
+      (match) => match.slice(1)
+    );
+    expect(markers).toEqual(expect.arrayContaining([
+      ['Left eave tip entry from underside', '-49.064', '16.851'],
+      ['Left eave tip exit onto upper roof slope', '-55.936', '8.262'],
+      ['Right eave tip entry from upper roof slope', '55.936', '8.262'],
+      ['Right eave tip exit to underside', '49.064', '16.851'],
+    ]));
+    expect(artwork).toContain('L -49.064 16.851 A 5.5 5.5 0 0 1 -58 12.557 A 5.5 5.5 0 0 1 -55.936 8.262');
+    expect(artwork).toContain('L 55.936 8.262 A 5.5 5.5 0 0 1 58 12.557 A 5.5 5.5 0 0 1 49.064 16.851');
+  });
+
+  it('home-icon: draws a shared tangent when each eave join meets its tip', () => {
+    const settings = validateSettings(homeIconDesign, {
+      ...getDefaults(homeIconDesign),
+      eaveJoinRadius: 4,
+      floorWidth: 102,
+    });
+    const guides = buildGuidesMarkup(homeIconDesign, settings);
+    const tangent = guides.match(/M -49 17\.243 L -49 ([\d.]+) L (-[\d.]+) ([\d.]+)/);
+    expect(tangent).not.toBeNull();
+    const tangentY = Number(tangent?.[1]);
+    const tipX = Number(tangent?.[2]);
+    const tipY = Number(tangent?.[3]);
+    // The guide through the contact point is perpendicular to the tip radius.
+    expect((tipX + 49) * (tipX + 52.5) + (tipY - tangentY) * (tipY - 7.757)).toBeCloseTo(0, 2);
+    expect(guides).toContain('M 52.789 13.249 L 49 13.449 L 49 17.243');
+    expect(guides).toContain('Left eave join end and tip entry');
+    expect(guides).toContain('Right eave tip exit and join start');
+    expect(guides).not.toContain('Left eave tip entry from underside');
+    expect(guides).not.toContain('Right eave tip exit to underside');
+  });
+
   it('home-icon: draws the apex curve and shows three construction points per active curve', () => {
     const settings = validateSettings(homeIconDesign, {
       ...getDefaults(homeIconDesign),
@@ -124,14 +163,14 @@ describe('editor-specific geometry and edge cases', () => {
     expect(guides).toContain('M -11 53 L -11 58 L -16 58');
     expect(guides).toContain('M 16 58 L 11 58 L 11 53');
     expect(svg).toContain('H 16 Q 11 58 11 53 V 33 A 11 11 0 0 0 -11 33 V 53 Q -11 58 -16 58');
-    expect(guides.match(/class="construction-marker"/g)).toHaveLength(27);
+    expect(guides.match(/class="construction-marker"/g)).toHaveLength(29);
     expect(svg).not.toContain('construction-marker');
     expect(importSettingsFromText(homeIconDesign, svg)).toEqual(settings);
 
     const sharp = {
       ...settings, apexCurveOffset: 0, eaveJoinRadius: 0, curveOffset: 0, doorCurveOffset: 0,
     };
-    expect(buildGuidesMarkup(homeIconDesign, sharp).match(/class="construction-marker"/g)).toHaveLength(13);
+    expect(buildGuidesMarkup(homeIconDesign, sharp).match(/class="construction-marker"/g)).toHaveLength(17);
     expect(buildArtworkInnerMarkup(homeIconDesign, sharp)).not.toContain(' Q ');
   });
 
