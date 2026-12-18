@@ -69,30 +69,35 @@ describe('editor-specific geometry and edge cases', () => {
     expect(importSettingsFromText(accountIconDesign, svg)).toEqual(filled);
   });
 
-  it('home-icon: supports square bottom corners', () => {
+  it('home-icon: applies the selected join to one continuous outline', () => {
     const defaults = getDefaults(homeIconDesign);
-    const next = validateSettings(homeIconDesign, {
-      ...defaults,
-      curveOffset: 0,
-      bottomCorners: 'square',
-    });
-    const svg = buildExportSvg(homeIconDesign, next);
-    expect(svg).toContain('stroke-linecap="round"');
-    expect(svg).toContain('stroke-linejoin="miter"');
-    expect(importSettingsFromText(homeIconDesign, svg)).toEqual(next);
+    for (const joinType of ['round', 'miter', 'bevel']) {
+      const next = validateSettings(homeIconDesign, {
+        ...defaults,
+        apexCurveOffset: 0,
+        curveOffset: 0,
+        joinType,
+      });
+      const svg = buildExportSvg(homeIconDesign, next);
+      expect(svg.match(/<path\b/g)).toHaveLength(1);
+      expect(svg).toMatch(/<path d="M [^"M]+ Z"/);
+      expect(svg).toContain(`stroke-linejoin="${joinType}"`);
+      expect(importSettingsFromText(homeIconDesign, svg)).toEqual(next);
+    }
   });
 
   it('home-icon: rounds both eave joins at the chosen radius', () => {
     const corner = getDefaults(homeIconDesign);
     const smooth = validateSettings(homeIconDesign, { ...corner, eaveJoinRadius: 2.3 });
-    const joinArc = / A ([\d.]+) [\d.]+ 0 0 0 /g;
-    const joinRadii = (settings: typeof corner) =>
-      Array.from(
-        buildArtworkInnerMarkup(homeIconDesign, settings).matchAll(joinArc),
-        (arc) => Number(arc[1])
-      );
+    const counterclockwiseArc = / A ([\d.]+) [\d.]+ 0 0 0 /g;
+    const joinRadii = (settings: typeof corner) => {
+      const artwork = buildArtworkInnerMarkup(homeIconDesign, settings);
+      const arcs = Array.from(artwork.matchAll(counterclockwiseArc));
+      // The doorway arch uses the same sweep direction and follows both eaves.
+      return arcs.slice(0, -1).map((arc) => Number(arc[1]));
+    };
 
-    expect(buildArtworkInnerMarkup(homeIconDesign, corner)).not.toMatch(joinArc);
+    expect(joinRadii(corner)).toEqual([]);
     expect(joinRadii(smooth)).toEqual([2.3, 2.3]);
     const shortEaves = validateSettings(homeIconDesign, {
       ...corner,
@@ -109,18 +114,24 @@ describe('editor-specific geometry and edge cases', () => {
       ...getDefaults(homeIconDesign),
       apexCurveOffset: 10,
       eaveJoinRadius: 4,
+      doorCurveOffset: 5,
     });
     const guides = buildGuidesMarkup(homeIconDesign, settings);
     const svg = buildExportSvg(homeIconDesign, settings);
     const apex = svg.match(/L (-[\d.]+ -[\d.]+) Q (0 -[\d.]+) ([\d.]+ -[\d.]+)/);
     expect(apex).not.toBeNull();
     expect(guides).toContain(`M ${apex?.[1]} L ${apex?.[2]} L ${apex?.[3]}`);
-    expect(guides.match(/class="construction-marker"/g)).toHaveLength(21);
+    expect(guides).toContain('M -11 53 L -11 58 L -16 58');
+    expect(guides).toContain('M 16 58 L 11 58 L 11 53');
+    expect(svg).toContain('H 16 Q 11 58 11 53 V 33 A 11 11 0 0 0 -11 33 V 53 Q -11 58 -16 58');
+    expect(guides.match(/class="construction-marker"/g)).toHaveLength(27);
     expect(svg).not.toContain('construction-marker');
     expect(importSettingsFromText(homeIconDesign, svg)).toEqual(settings);
 
-    const sharp = { ...settings, apexCurveOffset: 0, eaveJoinRadius: 0, curveOffset: 0 };
-    expect(buildGuidesMarkup(homeIconDesign, sharp).match(/class="construction-marker"/g)).toHaveLength(11);
+    const sharp = {
+      ...settings, apexCurveOffset: 0, eaveJoinRadius: 0, curveOffset: 0, doorCurveOffset: 0,
+    };
+    expect(buildGuidesMarkup(homeIconDesign, sharp).match(/class="construction-marker"/g)).toHaveLength(13);
     expect(buildArtworkInnerMarkup(homeIconDesign, sharp)).not.toContain(' Q ');
   });
 
@@ -132,8 +143,13 @@ describe('editor-specific geometry and edge cases', () => {
       return serializeChildren(layer);
     };
 
-    expect(highlight('lineWeight').match(/class="parameter-highlight"/g)).toHaveLength(3);
-    expect(highlight('doorWidth')).toContain('d="M -11 60 V 33 A 11 11 0 0 1 11 33 V 60"');
+    expect(highlight('lineWeight').match(/class="parameter-highlight"/g)).toHaveLength(1);
+    expect(highlight('doorWidth')).toContain('d="M 11 58 V 33 A 11 11 0 0 0 -11 33 V 58"');
+    expect(highlight('doorCurveOffset')).toContain('M 11 54 V 58 H 15');
+    settings.joinType = 'bevel';
+    expect(highlight('joinType')).toContain('stroke-linejoin="bevel"');
+    settings.doorCurveOffset = 5;
+    expect(highlight('doorCurveOffset')).toContain('M 16 58 Q 11 58 11 53');
     expect(highlight('apexCurveOffset')).toContain(' Q 0 ');
     expect(highlight('eaveJoinRadius').match(/class="parameter-highlight"/g)).toHaveLength(2);
     settings.eaveJoinRadius = 4;
@@ -171,6 +187,23 @@ describe('editor-specific geometry and edge cases', () => {
     homeIconDesign.fit!(settings, 'curveOffset');
     expect(settings.eaveJoinRadius).toBeGreaterThan(0);
     expect(settings.eaveJoinRadius).toBeLessThan(12);
+    expect(validateSettings(homeIconDesign, settings)).toEqual(settings);
+  });
+
+  it('home-icon: fits the door curves below the arch and inside the outer base curves', () => {
+    const settings = validateSettings(homeIconDesign, {
+      ...getDefaults(homeIconDesign),
+      doorCurveOffset: 10,
+    }) as HomeIconParams;
+
+    settings.doorHeight = 17;
+    expect(() => validateSettings(homeIconDesign, settings)).toThrow(/Door curve offset/);
+    homeIconDesign.fit!(settings, 'doorHeight');
+    expect(settings.doorCurveOffset).toBe(6);
+
+    settings.curveOffset = 29;
+    homeIconDesign.fit!(settings, 'curveOffset');
+    expect(settings.doorCurveOffset).toBe(3);
     expect(validateSettings(homeIconDesign, settings)).toEqual(settings);
   });
 
