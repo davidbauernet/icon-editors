@@ -114,16 +114,27 @@ function maximumDoorCurve(p: HomeIconParams, roof: RoofFrame): number {
 }
 
 function maximumApexCurve({ eaveX, inverseCosine }: RoofFrame): number {
-  return eaveX * inverseCosine;
+  return floorToTenth(eaveX * inverseCosine);
+}
+
+function minimumApexCurve(roof: RoofFrame): number {
+  const { apexCornerY, inset, inverseCosine, sine } = roof;
+  if (apexCornerY - inset * inverseCosine >= -halfCanvas - tolerance) return 0;
+  return Math.max(0.1, (2 * (inset - halfCanvas - apexCornerY)) / sine);
 }
 
 function floorToTenth(value: number): number {
   return Math.floor(value * 10 + tolerance) / 10;
 }
 
-function availableWallSpace(roof: RoofFrame): number {
-  // Reserve space for a sharp miter so switching join types cannot clip the peak.
-  return 2 * halfCanvas - roof.inset - (2 * roof.radius + roof.inset) * roof.inverseCosine;
+function apexClearance(p: HomeIconParams, roof: RoofFrame): number {
+  const { apexCornerY, inset, inverseCosine, sine } = roof;
+  const offset = Math.min(p.apexCurveOffset, maximumApexCurve(roof));
+  // The symmetric quadratic reaches its top at t = 0.5, halfway between
+  // the control point height and the shared height of its two endpoints.
+  // At zero offset, leave room for a miter even if another join is selected.
+  const strokeInset = offset > 0 ? inset : inset * inverseCosine;
+  return halfCanvas + apexCornerY + (offset * sine) / 2 - strokeInset;
 }
 
 function maximumOverhangForDoor(p: HomeIconParams, roof: RoofFrame): number {
@@ -145,7 +156,7 @@ function wallHeightRange(p: HomeIconParams, roof: RoofFrame): [number, number] {
       minimumWallHeight(p.lineWeight),
       p.wallHeight - eaveClearance(p, roof)
     ),
-    availableWallSpace(roof) - roof.slope * roof.wallX,
+    p.wallHeight + apexClearance(p, roof),
   ];
 }
 
@@ -153,10 +164,10 @@ function roofOutlineFits(
   p: HomeIconParams,
   roof: RoofFrame = roofFrame(p)
 ): boolean {
-  const { radius, eaveX, sine, wallX, slope } = roof;
+  const { radius, eaveX, sine, wallX } = roof;
   return (
     p.roofBand + tolerance >= 2 * p.lineWeight &&
-    p.wallHeight + slope * wallX <= availableWallSpace(roof) + tolerance &&
+    apexClearance(p, roof) >= -tolerance &&
     wallX <= eaveX - radius * sine + tolerance &&
     wallX + tolerance >= minimumDoorWidth(p.lineWeight) / 2 + 2 * p.lineWeight &&
     p.wallHeight + tolerance >= minimumWallHeight(p.lineWeight)
@@ -533,7 +544,7 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
           'Apex curve offset',
           4.4,
           'Sets how far the curve extends along each slope from A. Set to 0 for a sharp peak.',
-          'The curve fits between the rounded eave tips.'
+          'The curve fits between the eave tips. Tall walls can require a minimum offset to keep the roof stroke inside the grid.'
         ),
         distance(
           'eaveJoinRadius',
@@ -566,7 +577,7 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
           'Wall height',
           46,
           'Raises the walls and roof from the fixed base.',
-          'The walls must leave room for the doorway, keep the eaves above the base, and fit the peak inside the canvas.'
+          'The walls leave room for the doorway and keep the eaves above the base. Point A can extend past the grid when the roof stroke still fits.'
         ),
         distance(
           'curveOffset',
@@ -607,15 +618,16 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
   limits(p): LimitsMap {
     const roof = roofFrame(p);
     const { inset, radius, eaveX, sine, slope, wallX, inverseCosine } = roof;
-    const wallSpace = availableWallSpace(roof);
     const widestWallX = Math.min(
       eaveX - radius * sine,
-      (wallSpace - p.wallHeight) / slope
+      wallX + apexClearance(p, roof) / slope
     );
     const maxEaveRun =
       (p.wallHeight - p.lineWeight + radius * (inverseCosine - 1)) / slope;
     const minDoorWidth = minimumDoorWidth(p.lineWeight);
     const bandRange: [number, number] = [2 * p.lineWeight, ranges.roofBand[1]];
+    const [minRise, maxRise] = ranges.roofRise;
+    const riseFits = (roofRise: number) => roofFits({ ...p, roofRise });
     return {
       lineWeight: [
         ranges.lineWeight[0],
@@ -624,10 +636,10 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
         ),
       ],
       roofRise: [
-        ranges.roofRise[0],
-        rangeEdge(ranges.roofRise, (roofRise) => roofFits({ ...p, roofRise })),
+        rangeEdge([minRise, p.roofRise], riseFits, 'min'),
+        rangeEdge([p.roofRise, maxRise], riseFits),
       ],
-      apexCurveOffset: [0, maximumApexCurve(roof)],
+      apexCurveOffset: [minimumApexCurve(roof), maximumApexCurve(roof)],
       eaveJoinRadius: [0, maximumEaveJoinRadius(p, roof)],
       roofBand: [
         rangeEdge(
@@ -675,7 +687,7 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
       floorToTenth(maximumBottomCurve(p, roof))
     );
     p.doorCurveOffset = Math.min(p.doorCurveOffset, floorToTenth(maximumDoorCurve(p, roof)));
-    p.apexCurveOffset = Math.min(p.apexCurveOffset, floorToTenth(maximumApexCurve(roof)));
+    p.apexCurveOffset = Math.min(p.apexCurveOffset, maximumApexCurve(roof));
     p.eaveJoinRadius = Math.min(p.eaveJoinRadius, floorToTenth(maximumEaveJoinRadius(p, roof)));
   },
   draw(svg, p) {

@@ -177,6 +177,46 @@ describe('editor-specific geometry and edge cases', () => {
     expect(validateSettings(homeIconDesign, settings)).toEqual(settings);
   });
 
+  it('home-icon: allows the apex control point above the grid while the roof stroke fits', () => {
+    const defaults = getDefaults(homeIconDesign);
+    const settings = validateSettings(homeIconDesign, {
+      ...defaults,
+      apexCurveOffset: 24,
+      wallHeight: 75,
+    }) as HomeIconParams;
+    const limits = homeIconDesign.limits!(settings);
+    const apex = buildArtworkInnerMarkup(homeIconDesign, settings)
+      .match(/L -[\d.]+ (-[\d.]+) Q 0 (-[\d.]+)/);
+    expect(apex).not.toBeNull();
+    const endpointY = Number(apex?.[1]);
+    const controlY = Number(apex?.[2]);
+    expect(controlY).toBeLessThan(-60);
+    expect((endpointY + controlY - settings.lineWeight) / 2).toBeGreaterThanOrEqual(-60);
+    expect(limits.wallHeight[1]).toBeLessThan(75.1);
+    expect(limits.apexCurveOffset[0]).toBeGreaterThan(23.9);
+    expect(() => validateSettings(homeIconDesign, { ...settings, wallHeight: 75.1 })).toThrow();
+    expect(() => validateSettings(homeIconDesign, { ...settings, apexCurveOffset: 23.9 })).toThrow();
+  });
+
+  it('home-icon: keeps roof rise adjustable within the range that fits a tall, narrow outline', () => {
+    const settings = validateSettings(homeIconDesign, {
+      ...getDefaults(homeIconDesign),
+      lineWeight: 1,
+      roofRise: 61.6,
+      apexCurveOffset: 77.7,
+      roofBand: 24,
+      eaveOverhang: 53.5,
+      wallHeight: 102.6,
+      doorWidth: 8,
+    }) as HomeIconParams;
+    const [minRise, maxRise] = homeIconDesign.limits!(settings).roofRise;
+    for (const roofRise of [minRise, maxRise]) {
+      const next = { ...settings, roofRise };
+      homeIconDesign.fit!(next, 'roofRise');
+      expect(validateSettings(homeIconDesign, next)).toEqual(next);
+    }
+  });
+
   it('home-icon: fits the eave join radius when the bottom curve grows', () => {
     const settings = validateSettings(homeIconDesign, {
       ...getDefaults(homeIconDesign),
