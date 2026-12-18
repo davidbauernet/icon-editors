@@ -102,7 +102,7 @@ describe('editor-specific geometry and edge cases', () => {
     const shortEaves = validateSettings(homeIconDesign, {
       ...corner,
       eaveJoinRadius: 4,
-      eaveOverhang: 9,
+      floorWidth: 102,
     });
     expect(joinRadii(shortEaves)).toEqual([4, 4]);
     const svg = buildExportSvg(homeIconDesign, smooth);
@@ -145,15 +145,31 @@ describe('editor-specific geometry and edge cases', () => {
 
     expect(highlight('lineWeight').match(/class="parameter-highlight"/g)).toHaveLength(1);
     expect(highlight('doorWidth')).toContain('d="M 11 58 V 33 A 11 11 0 0 0 -11 33 V 58"');
+    expect(highlight('doorHeight')).toContain('d="M 11 58 V 33"');
+    expect(highlight('doorHeight')).not.toContain(' A ');
+    expect(highlight('wallHeight').match(/ d="([^"]+)"/g)).toEqual([
+      ' d="M 43 12 V 56"',
+      ' d="M -43 56 V 12"',
+    ]);
+    expect(highlight('floorWidth').match(/ d="([^"]+)"/g)).toEqual([
+      ' d="M 41 58 H 11"',
+      ' d="M -11 58 H -41"',
+      ' d="M -43 12 L -49.064 16.851"',
+      ' d="M 49.064 16.851 L 43 12"',
+    ]);
     expect(highlight('doorCurveOffset')).toContain('M 11 54 V 58 H 15');
     settings.joinType = 'bevel';
     expect(highlight('joinType')).toContain('stroke-linejoin="bevel"');
     settings.doorCurveOffset = 5;
     expect(highlight('doorCurveOffset')).toContain('M 16 58 Q 11 58 11 53');
+    expect(highlight('doorWidth')).not.toContain(' Q ');
     expect(highlight('apexCurveOffset')).toContain(' Q 0 ');
     expect(highlight('eaveJoinRadius').match(/class="parameter-highlight"/g)).toHaveLength(2);
     settings.eaveJoinRadius = 4;
     expect(highlight('eaveJoinRadius').match(/ A 4 4 0 0 0 /g)).toHaveLength(2);
+    settings.floorWidth = 102;
+    expect(highlight('floorWidth').match(/ A 4 4 0 0 0 /g)).toHaveLength(2);
+    expect(highlight('floorWidth')).not.toContain(' Q ');
 
     expect(buildExportSvg(homeIconDesign, settings)).not.toContain('parameter-highlight');
   });
@@ -205,7 +221,7 @@ describe('editor-specific geometry and edge cases', () => {
       roofRise: 61.6,
       apexCurveOffset: 77.7,
       roofBand: 24,
-      eaveOverhang: 53.5,
+      floorWidth: 13,
       wallHeight: 102.6,
       doorWidth: 8,
     }) as HomeIconParams;
