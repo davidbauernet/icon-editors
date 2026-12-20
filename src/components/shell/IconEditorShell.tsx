@@ -21,7 +21,7 @@ import {
   getAllParameters,
   getDefaults,
   importSettingsFromText,
-  validateSettings,
+  restoreSavedSettings,
 } from '~/lib/io';
 import {
   loadDesignValues,
@@ -108,7 +108,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
     const saved = loadDesignValues(id);
     if (saved) {
       try {
-        state.values = validateSettings(activeDesign, saved);
+        state.values = restoreSavedSettings(activeDesign, saved);
       } catch {
         state.values = getDefaults(activeDesign);
       }
@@ -124,7 +124,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
       try {
         validSnaps.push({
           id: String(obj.id ?? Math.random()),
-          values: validateSettings(activeDesign, obj.values),
+          values: restoreSavedSettings(activeDesign, obj.values),
         });
       } catch {
         // Skip invalid snapshot entries

@@ -12,6 +12,7 @@ export interface BagIconParams {
   bagHeight: number;
   bodyCorners: 'round' | 'square' | 'bevel';
   handleRadius: number;
+  handleHeight: number;
   handleExtensionPercent: number;
   lineCap: 'round' | 'square';
 }
@@ -83,6 +84,7 @@ function geometry(settings: BagIconParams) {
     topCurveOffset,
     bagHeight,
     handleRadius: r,
+    handleHeight,
     handleExtensionPercent,
     lineWeight,
     lineCap,
@@ -110,7 +112,7 @@ function geometry(settings: BagIconParams) {
   const P: [number, number] = [-O[0], O[1]];
   const Q: [number, number] = [-N[0], N[1]];
 
-  const arcBase = half - r;
+  const arcBase = top + handleHeight - r;
   const clearance = arcBase - bodyTop;
   const arcY = pathNumber(-arcBase);
   const capRadius = handleHalfWidth(r, lineWeight);
@@ -281,6 +283,7 @@ function parameterLimits(settings: BagIconParams): LimitsMap {
     topCurveOffset,
     bagHeight,
     handleRadius,
+    handleHeight,
     handleExtensionPercent,
     sideAngle,
     lineWeight,
@@ -355,18 +358,18 @@ function parameterLimits(settings: BagIconParams): LimitsMap {
     handleRadius: [
       0,
       Math.min(
-        size - bagHeight + inset,
+        handleHeight + inset,
         maxCenterRadius + inset,
         1.5 * maxCenterRadius
       ),
     ],
+    handleHeight: [Math.max(0, handleRadius - inset), size - bagHeight],
     handleExtensionPercent: [0, maxExtension],
     sideAngle: [Math.max(0.1, minAngle), maxAngle],
   };
 }
 
 function fitAfterStrokeChange(settings: BagIconParams): void {
-  settings.bagHeight = Math.max(settings.bagHeight, settings.lineWeight);
   const square = settings.bodyCorners === 'square';
   while (true) {
     const squareBase = square && settings.curveOffset === 0;
@@ -530,7 +533,7 @@ export const bagIconDesign: IconDesign<BagIconParams> = {
           initial: 76,
           hint: 'Sets how tall the bag body is.',
           constraint:
-            'The stroke and curves set the minimum. The handle, walls, and canvas set the maximum.',
+            'The stroke and curves set the minimum. A taller bag can shorten the handle to fit the canvas.',
         },
         {
           key: 'bodyCorners',
@@ -562,7 +565,20 @@ export const bagIconDesign: IconDesign<BagIconParams> = {
           initial: 23,
           hint: 'Sets the width of the handle’s curve.',
           constraint:
-            'The arc fits above the bag, and the leg centerlines fit between the walls.',
+            'The handle height limits the curve, and the leg centerlines must fit between the walls.',
+        },
+        {
+          key: 'handleHeight',
+          type: 'number',
+          label: 'Handle height',
+          unit: 'px',
+          min: 0,
+          max: size,
+          step: 0.1,
+          initial: 44,
+          hint: 'Sets the distance from the top of the bag to the top of the handle.',
+          constraint:
+            'The curve sets the minimum. The top of the canvas sets the maximum.',
         },
         {
           key: 'handleExtensionPercent',
@@ -590,7 +606,19 @@ export const bagIconDesign: IconDesign<BagIconParams> = {
     },
   ],
   limits: parameterLimits,
+  migrateSavedSettings(saved) {
+    if (Object.hasOwn(saved, 'handleHeight') || !Number.isFinite(saved.bagHeight)) {
+      return saved;
+    }
+    return { ...saved, handleHeight: roundToTenth(size - saved.bagHeight) };
+  },
   fit(p, changedKey) {
+    if (changedKey === 'lineWeight') {
+      p.bagHeight = Math.max(p.bagHeight, p.lineWeight);
+    }
+    if (changedKey === 'bagHeight' || changedKey === 'lineWeight') {
+      p.handleHeight = Math.min(p.handleHeight, roundToTenth(size - p.bagHeight));
+    }
     if (changedKey === 'lineWeight' || changedKey === 'bodyCorners') {
       fitAfterStrokeChange(p);
     }
@@ -651,6 +679,7 @@ export const bagIconDesign: IconDesign<BagIconParams> = {
         if (p.curveOffset === 0) outline(shape.bottomCorners);
         break;
       case 'handleRadius':
+      case 'handleHeight':
         handle(shape.handle);
         break;
       case 'handleExtensionPercent':

@@ -119,6 +119,13 @@ export function validateSettings(
   return next;
 }
 
+export function restoreSavedSettings(design: IconDesign, saved: unknown): ParamRecord {
+  if (design.migrateSavedSettings && saved && typeof saved === 'object' && !Array.isArray(saved)) {
+    saved = design.migrateSavedSettings(saved as ParamRecord);
+  }
+  return validateSettings(design, saved);
+}
+
 export function parseJsonSettings(design: IconDesign, code: string): ParamRecord {
   let parsed: unknown;
   try {

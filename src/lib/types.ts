@@ -99,6 +99,8 @@ export interface IconDesign<TParams = any, TExtra = any> {
   limits?: (values: TParams, extra?: TExtra) => LimitsMap;
   /** Optional dependent-parameter adjustment after interactive edits */
   fit?: (values: TParams, changedKey: string, extra?: TExtra) => void;
+  /** Optional upgrade for browser-saved settings and snapshots before validation. */
+  migrateSavedSettings?: (saved: ParamRecord) => ParamRecord;
   /** Append icon SVG elements into `svg` (centered viewBox -60 -60 120 120) */
   draw: (svg: SvgNodeBuilder, values: TParams) => void;
   /** Optional construction guides rendered only in the preview stage */

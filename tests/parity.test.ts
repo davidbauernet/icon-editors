@@ -5,7 +5,7 @@ import { accountIconDesign } from '~/designs/account-icon';
 import { bagIconDesign, type BagIconParams } from '~/designs/bag-icon';
 import { flowerIconDesign } from '~/designs/flower-icon';
 import { homeIconDesign, type HomeIconParams } from '~/designs/home-icon';
-import { computeBounds, getAllParameters, getDefaults, importSettingsFromText, validateSettings } from '~/lib/io';
+import { computeBounds, getAllParameters, getDefaults, importSettingsFromText, restoreSavedSettings, validateSettings } from '~/lib/io';
 import { buildArtworkInnerMarkup, buildExportSvg, buildGuidesMarkup, serializeChildren, svgNode } from '~/lib/svg';
 import type { IconDesign, ParamRecord } from '~/lib/types';
 
@@ -535,6 +535,42 @@ describe('editor-specific geometry and edge cases', () => {
 
     const svg = buildExportSvg(bagIconDesign, rounded);
     expect(importSettingsFromText(bagIconDesign, svg)).toEqual(rounded);
+  });
+
+  it('bag-icon: measures handle height from the painted top of the bag', () => {
+    const design = bagIconDesign;
+    const defaults = getDefaults(design) as BagIconParams;
+    const minHeight = defaults.handleRadius - defaults.lineWeight / 2;
+    expect(design.limits!(defaults).handleHeight).toEqual([minHeight, 44]);
+
+    for (const bagHeight of [76, 66]) {
+      const next = { ...defaults, bagHeight, handleHeight: 28 };
+      const svg = buildExportSvg(design, next);
+      const arcY = 60 - bagHeight - next.handleHeight + next.handleRadius;
+      const arc = `L 23 ${arcY} A 23 23 0 0 0 -23 ${arcY}`;
+      expect(svg).toContain(arc);
+      expect(importSettingsFromText(design, svg)).toEqual(next);
+
+      const layer = svgNode('g');
+      design.drawParameterHighlight!(layer, next, 'handleHeight');
+      expect(serializeChildren(layer)).toContain(arc);
+    }
+
+    const taller = { ...defaults, bagHeight: 90 };
+    design.fit!(taller, 'bagHeight');
+    expect(taller.handleHeight).toBe(30);
+    expect(validateSettings(design, taller)).toEqual(taller);
+  });
+
+  it('bag-icon: restores previously saved shapes with the handle at the canvas edge', () => {
+    const design = bagIconDesign;
+    const previous = getDefaults(design);
+    previous.bagHeight = 68;
+    delete previous.handleHeight;
+    const restored = restoreSavedSettings(design, previous);
+    expect(restored.handleHeight).toBe(52);
+    expect(buildArtworkInnerMarkup(design, restored)).toContain('L 23 -37 A 23 23');
+    expect(() => importSettingsFromText(design, JSON.stringify(previous))).toThrow(/Parameters do not match/);
   });
 
   it('flower-icon: supports outerEdge silhouette tracing, axial petals, and randomize', () => {
