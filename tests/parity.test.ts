@@ -188,6 +188,27 @@ describe('editor-specific geometry and edge cases', () => {
     expect(buildArtworkInnerMarkup(homeIconDesign, sharp)).not.toContain(' Q ');
   });
 
+  it.each([
+    [{}, 71.7],
+    [{ lineWeight: 2, roofRise: 120, eaveTipRadius: 4, wallHeight: 90, floorWidth: 35 }, 140.8],
+  ] as const)('home-icon: draws the maximum apex curve directly from W to X with %j', (overrides, expectedMax) => {
+    const settings = { ...getDefaults(homeIconDesign), ...overrides } as HomeIconParams;
+    const max = homeIconDesign.limits!(settings).apexCurveOffset[1];
+    expect(max).toBe(expectedMax);
+    const full = validateSettings(homeIconDesign, { ...settings, apexCurveOffset: max });
+    const svg = buildExportSvg(homeIconDesign, full);
+    const curve = svg.match(/A [\d.]+ [\d.]+ 0 0 1 (-[\d.]+ [\d.-]+) Q (0 [\d.-]+) ([\d.]+ [\d.-]+) A /);
+    expect(curve).not.toBeNull();
+    const [, start, corner, end] = curve!;
+    const guides = buildGuidesMarkup(homeIconDesign, full);
+    expect(guides).toContain(`M ${start} L ${corner} L ${end}`);
+    expect(guides).toContain('Left eave tip exit and apex curve start');
+    expect(guides).toContain('Apex curve end and right eave tip entry');
+    expect(guides).not.toMatch(/>[IJ]<\/text>/);
+    expect(importSettingsFromText(homeIconDesign, svg)).toEqual(full);
+    expect(() => validateSettings(homeIconDesign, { ...full, apexCurveOffset: max + 0.1 })).toThrow();
+  });
+
   it('home-icon: highlights the active parameter geometry', () => {
     const settings = getDefaults(homeIconDesign) as HomeIconParams;
     const highlight = (key: string) => {

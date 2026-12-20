@@ -21,10 +21,11 @@ const halfCanvas = 60;
 const tolerance = 1e-8;
 const ranges: Record<string, [number, number]> = {
   lineWeight: [1, 12],
-  // Rounding lowers the peak by at most half the rise. Search up to twice
-  // the canvas height so the painted roof sets the actual upper limit.
+  // Even at full rounding, the peak is at least half the rise above the eave centers.
   roofRise: [8, 4 * halfCanvas],
-  apexCurveOffset: [0, 2 * halfCanvas],
+  // The full arch rises halfway from W and X toward A, so the vertical
+  // distance from either tangent point to A is at most twice the canvas height.
+  apexCurveOffset: [0, Math.ceil(Math.hypot(halfCanvas, 4 * halfCanvas))],
   eaveJoinRadius: [0, halfCanvas],
   eaveTipRadius: [1, 12],
   wallHeight: [24, 106],
@@ -69,6 +70,7 @@ interface RoofFrame {
   wallTop: number;
   apexCornerY: number;
   eaveY: number;
+  rightTipEntry: Point;
 }
 
 function roofFrame(p: HomeIconParams): RoofFrame {
@@ -95,6 +97,7 @@ function roofFrame(p: HomeIconParams): RoofFrame {
     wallTop,
     apexCornerY: apexY - radius * inverseCosine,
     eaveY,
+    rightTipEntry: [eaveX + radius * sine, eaveY - radius / inverseCosine],
   };
 }
 
@@ -119,8 +122,13 @@ function maximumDoorCurve(p: HomeIconParams, roof: RoofFrame): number {
   return Math.min(p.doorHeight - doorRadius, roof.wallX - doorRadius - p.curveOffset);
 }
 
-function maximumApexCurve({ eaveX, inverseCosine }: RoofFrame): number {
-  return floorToTenth(eaveX * inverseCosine);
+function apexTangentLength({ rightTipEntry, inverseCosine }: RoofFrame): number {
+  return rightTipEntry[0] * inverseCosine;
+}
+
+function maximumApexOffset(roof: RoofFrame): number {
+  // Include the step that reaches the tangent even when its length is between steps.
+  return Math.ceil(apexTangentLength(roof) * 10 - tolerance) / 10;
 }
 
 function minimumApexCurve(roof: RoofFrame): number {
@@ -135,7 +143,7 @@ function floorToTenth(value: number): number {
 
 function apexClearance(p: HomeIconParams, roof: RoofFrame): number {
   const { apexCornerY, inset, inverseCosine, sine } = roof;
-  const offset = Math.min(p.apexCurveOffset, maximumApexCurve(roof));
+  const offset = Math.min(p.apexCurveOffset, apexTangentLength(roof));
   // The symmetric quadratic reaches its top at t = 0.5, halfway between
   // the control point height and the shared height of its two endpoints.
   // At zero offset, leave room for a miter even if another join is selected.
@@ -211,9 +219,11 @@ function quadraticCurve({ corner, end }: CurvePoints): string {
   return `Q ${svgCoordinates(...corner)} ${svgCoordinates(...end)}`;
 }
 
-function apexCurve(offset: number, { apexCornerY, inverseCosine, sine }: RoofFrame): CurvePoints {
-  const x = offset / inverseCosine;
-  const y = apexCornerY + offset * sine;
+function apexCurve(offset: number, roof: RoofFrame): CurvePoints {
+  const { apexCornerY, inverseCosine, sine, rightTipEntry } = roof;
+  const [x, y] = offset >= apexTangentLength(roof)
+    ? rightTipEntry
+    : [offset / inverseCosine, apexCornerY + offset * sine];
   return { start: [-x, y], corner: [0, apexCornerY], end: [x, y] };
 }
 
@@ -277,7 +287,7 @@ function eaveJoin(p: HomeIconParams, roof: RoofFrame): EaveJoin {
 
 function roofPaths(frame: RoofFrame, apex: CurvePoints, join: EaveJoin, apexOffset: number) {
   const {
-    radius, eaveX, eaveY, sine, inverseCosine, wallX,
+    radius, eaveX, eaveY, sine, inverseCosine, wallX, rightTipEntry,
   } = frame;
   const point = svgCoordinates;
   const offsetX = radius * sine;
@@ -288,8 +298,7 @@ function roofPaths(frame: RoofFrame, apex: CurvePoints, join: EaveJoin, apexOffs
   const tipX = join.onTip ? join.eaveX : eaveX - offsetX;
   const tipY = join.onTip ? join.eaveY : eaveY + offsetY;
   const leftTipEntry: Point = [-tipX, tipY];
-  const leftTipExit: Point = [-eaveX - offsetX, eaveY - offsetY];
-  const rightTipEntry: Point = [eaveX + offsetX, eaveY - offsetY];
+  const leftTipExit: Point = [-rightTipEntry[0], rightTipEntry[1]];
   const rightTipExit: Point = [tipX, tipY];
   const leftJoin = joinRadius && `${joinArc} ${point(-join.eaveX, join.eaveY)}`;
   const rightJoin = joinRadius && `${joinArc} ${point(wallX, join.wallY)}`;
@@ -298,6 +307,7 @@ function roofPaths(frame: RoofFrame, apex: CurvePoints, join: EaveJoin, apexOffs
   const leftUnderEave = `L ${point(...leftTipEntry)}`;
   const rightUnderEave = `L ${point(join.eaveX, join.eaveY)}`;
   const peak = apexOffset > 0 && quadraticCurve(apex);
+  const fullArch = point(...apex.end) === point(...rightTipEntry);
   const leftEave = [
     `M ${point(-wallX, join.wallY)}`,
     leftJoin,
@@ -313,9 +323,9 @@ function roofPaths(frame: RoofFrame, apex: CurvePoints, join: EaveJoin, apexOffs
   ].filter(Boolean).join(' ');
   const roof = [
     leftEave,
-    `L ${point(...apex.start)}`,
+    !fullArch && `L ${point(...apex.start)}`,
     peak,
-    `L ${point(...rightTipEntry)}`,
+    !fullArch && `L ${point(...rightTipEntry)}`,
     rightEave,
   ].filter(Boolean).join(' ');
   const eaves = [leftEave, `M ${point(...rightTipEntry)} ${rightEave}`];
@@ -331,8 +341,8 @@ function roofPaths(frame: RoofFrame, apex: CurvePoints, join: EaveJoin, apexOffs
         `M ${point(...rightTipExit)} ${rightUnderEave}`,
       ];
   return {
-    roof, peak, leftJoin, rightJoin, eaves, eaveUndersides,
-    leftTipEntry, leftTipExit, rightTipEntry, rightTipExit,
+    roof, peak, fullArch, leftJoin, rightJoin, eaves, eaveUndersides,
+    leftTipEntry, leftTipExit, rightTipExit,
   };
 }
 
@@ -584,7 +594,7 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
           'Apex curve offset',
           4.4,
           'Sets how far the curve extends along each slope from A. Set to 0 for a sharp peak.',
-          'The curve fits between the eave tips. Tall walls can require a minimum offset to keep the roof stroke inside the grid.'
+          'At the maximum offset the curve runs from W to X. Tall walls can require a minimum offset to keep the roof stroke inside the grid.'
         ),
         distance(
           'eaveJoinRadius',
@@ -679,7 +689,7 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
         rangeEdge([minRise, p.roofRise], riseFits, 'min'),
         rangeEdge([p.roofRise, maxRise], riseFits),
       ],
-      apexCurveOffset: [minimumApexCurve(roof), maximumApexCurve(roof)],
+      apexCurveOffset: [minimumApexCurve(roof), maximumApexOffset(roof)],
       eaveJoinRadius: [0, maximumEaveJoinRadius(p, roof)],
       eaveTipRadius: [
         rangeEdge(
@@ -727,7 +737,7 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
       floorToTenth(maximumBottomCurve(p, roof))
     );
     p.doorCurveOffset = Math.min(p.doorCurveOffset, floorToTenth(maximumDoorCurve(p, roof)));
-    p.apexCurveOffset = Math.min(p.apexCurveOffset, maximumApexCurve(roof));
+    p.apexCurveOffset = Math.min(p.apexCurveOffset, maximumApexOffset(roof));
     p.eaveJoinRadius = Math.min(p.eaveJoinRadius, floorToTenth(maximumEaveJoinRadius(p, roof)));
   },
   draw(svg, p) {
@@ -756,7 +766,7 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
     const shape = homeGeometry(p);
     const {
       eaveX, eaveY, wallX, wallTop, baseY, doorRadius, doorTop, springY,
-      apex, join, leftBase, rightBase, leftDoor, rightDoor,
+      apex, fullArch, join, leftBase, rightBase, leftDoor, rightDoor,
       leftTipEntry, leftTipExit, rightTipEntry, rightTipExit,
     } = shape;
     const leftJoin: CurvePoints = {
@@ -783,9 +793,13 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
         class: 'construction',
       }),
       curveGuides(apex, [
-        ['I', 'Apex curve start on left slope', -4, 1.5],
+        fullArch
+          ? ['W', 'Left eave tip exit and apex curve start', -3, -3]
+          : ['I', 'Apex curve start on left slope', -4, 1.5],
         ['A', 'Apex curve control point', 0, -3],
-        ['J', 'Apex curve end on right slope', 4, 1.5],
+        fullArch
+          ? ['X', 'Apex curve end and right eave tip entry', 3, -3]
+          : ['J', 'Apex curve end on right slope', 4, 1.5],
       ], p.apexCurveOffset > 0),
       curveGuides(leftJoin, [
         ['K', 'Left eave join start on wall', 4, 1.5],
@@ -824,8 +838,8 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
       guideMarker([-eaveX, eaveY], ['B', 'Left eave tip center', -4.5, 1]),
       guideMarker([eaveX, eaveY], ['C', 'Right eave tip center', 4.5, 1]),
       !tipMeetsJoin && guideMarker(leftTipEntry, ['V', 'Left eave tip entry from underside', -2, 5]),
-      guideMarker(leftTipExit, ['W', 'Left eave tip exit onto upper roof slope', -3, -3]),
-      guideMarker(rightTipEntry, ['X', 'Right eave tip entry from upper roof slope', 3, -3]),
+      !fullArch && guideMarker(leftTipExit, ['W', 'Left eave tip exit onto upper roof slope', -3, -3]),
+      !fullArch && guideMarker(rightTipEntry, ['X', 'Right eave tip entry from upper roof slope', 3, -3]),
       !tipMeetsJoin && guideMarker(rightTipExit, ['Y', 'Right eave tip exit to underside', 2, 5]),
       guideMarker([0, doorTop], ['H', 'Door height top at arch apex', 3, -2.5]),
       guideMarker([-doorRadius, springY], ['S', 'Door width at left jamb centerline', -3.5, 2]),
