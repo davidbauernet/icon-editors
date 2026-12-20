@@ -1,5 +1,6 @@
 import { svgNode } from '~/lib/svg';
 import type { IconDesign, LimitsMap, SectionExtraInfo } from '~/lib/types';
+import { cornerJoinOptions, defaultIconColor, styleOptions } from './appearance';
 
 export interface BagIconParams {
   appearance: 'filled' | 'outlined';
@@ -9,7 +10,7 @@ export interface BagIconParams {
   topCurveOffset: number;
   curveOffset: number;
   bagHeight: number;
-  bodyCorners: 'round' | 'square';
+  bodyCorners: 'round' | 'square' | 'bevel';
   handleRadius: number;
   handleExtensionPercent: number;
   lineCap: 'round' | 'square';
@@ -163,6 +164,12 @@ function geometry(settings: BagIconParams) {
     legLength: arcBase - capCenter,
     points: { A, B, C, D, E, F, G, H, J, K, L, M, N, O, P, Q },
   };
+}
+
+function bodyJoins(p: BagIconParams): Record<string, string | number> {
+  return p.bodyCorners === 'square'
+    ? { 'stroke-linejoin': 'miter', 'stroke-miterlimit': bodyMiterLimit(p.lineWeight) }
+    : { 'stroke-linejoin': p.bodyCorners };
 }
 
 function maxFlaredAngle({
@@ -402,10 +409,9 @@ export const bagIconDesign: IconDesign<BagIconParams> = {
         {
           key: 'appearance',
           type: 'choice',
-          label: 'Appearance',
-          hideLabel: true,
-          options: { filled: 'Filled', outlined: 'Outlined' },
-          initial: 'filled',
+          label: 'Style',
+          options: styleOptions,
+          initial: 'outlined',
           constraint:
             'Filled paints the bag body. Outlined leaves the center transparent.',
         },
@@ -413,7 +419,7 @@ export const bagIconDesign: IconDesign<BagIconParams> = {
           key: 'color',
           type: 'color',
           label: 'Icon color',
-          initial: '#8b8985',
+          initial: defaultIconColor,
           constraint:
             'One solid color is used for the body, outline, and handle.',
         },
@@ -491,11 +497,15 @@ export const bagIconDesign: IconDesign<BagIconParams> = {
         {
           key: 'bodyCorners',
           type: 'choice',
-          label: 'Body corners',
-          options: { round: 'Round', square: 'Square' },
+          label: 'Corner join',
+          options: {
+            round: cornerJoinOptions.round,
+            square: cornerJoinOptions.miter,
+            bevel: cornerJoinOptions.bevel,
+          },
           initial: 'round',
           constraint:
-            'Round or square sets the join where the curve offset is zero.',
+            'Sets how the stroke meets at body corners where the curve offset is zero.',
         },
       ],
     },
@@ -550,14 +560,6 @@ export const bagIconDesign: IconDesign<BagIconParams> = {
   draw(svg, p) {
     const { handle, body } = geometry(p);
     const bodyFill = p.appearance === 'outlined' ? 'none' : p.color;
-    const joins =
-      p.bodyCorners === 'square'
-        ? {
-            'stroke-linejoin': 'miter',
-            'stroke-miterlimit': bodyMiterLimit(p.lineWeight),
-          }
-        : { 'stroke-linejoin': 'round' };
-
     if (handle) {
       svg.append(svgNode('path', { fill: p.color, d: handle }));
     }
@@ -567,7 +569,7 @@ export const bagIconDesign: IconDesign<BagIconParams> = {
         fill: bodyFill,
         stroke: p.color,
         'stroke-width': p.lineWeight,
-        ...joins,
+        ...bodyJoins(p),
       })
     );
   },

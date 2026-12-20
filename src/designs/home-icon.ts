@@ -1,7 +1,9 @@
 import { roundNumber, svgNode } from '~/lib/svg';
 import type { IconDesign, LimitsMap, NumberParameter } from '~/lib/types';
+import { cornerJoinOptions, defaultIconColor, styleOptions } from './appearance';
 
 export interface HomeIconParams {
+  appearance: 'filled' | 'outlined';
   color: string;
   lineWeight: number;
   joinType: 'round' | 'miter' | 'bevel';
@@ -425,6 +427,7 @@ function parameterPaths(p: HomeIconParams, shape: ReturnType<typeof homeGeometry
   const localLength = 4;
 
   switch (key) {
+    case 'appearance':
     case 'color':
     case 'lineWeight':
     case 'joinType':
@@ -553,14 +556,23 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
   sections: [
     {
       label: 'Appearance',
+      inline: true,
       parameters: [
+        {
+          key: 'appearance',
+          type: 'choice',
+          label: 'Style',
+          options: styleOptions,
+          initial: 'outlined',
+          defaultWhenMissing: true,
+          constraint: 'Filled paints the house and leaves the doorway open. Outlined traces the same shape.',
+        },
         {
           key: 'color',
           type: 'color',
           label: 'Icon color',
-          initial: '#47453f',
-          constraint:
-            'The roof, walls, and doorway share the same outline color.',
+          initial: defaultIconColor,
+          constraint: 'Sets the color of the outline and fill.',
         },
         distance(
           'lineWeight',
@@ -572,9 +584,9 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
         {
           key: 'joinType',
           type: 'choice',
-          label: 'Join type',
+          label: 'Corner join',
           initial: 'round',
-          options: { round: 'Round', miter: 'Miter', bevel: 'Bevel' },
+          options: cornerJoinOptions,
           constraint: 'Sets how the stroke meets at corners throughout the icon.',
         },
       ],
@@ -744,7 +756,7 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
     const { outline } = homeGeometry(p);
     svg.append(svgNode('path', {
       d: outline,
-      fill: 'none',
+      fill: p.appearance === 'filled' ? p.color : 'none',
       stroke: p.color,
       'stroke-width': p.lineWeight,
       'stroke-linejoin': p.joinType,

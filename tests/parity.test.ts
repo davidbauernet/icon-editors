@@ -23,6 +23,52 @@ describe('design registry', () => {
   });
 });
 
+describe('appearance controls', () => {
+  it('gives every icon the same default color and a visible Style group', () => {
+    for (const design of listDesigns()) {
+      const style = getAllParameters(design).find((param) => param.key === 'appearance');
+      expect(getDefaults(design).color).toBe('#47453f');
+      expect(style).toMatchObject({
+        type: 'choice',
+        label: 'Style',
+        options: { filled: 'Filled', outlined: 'Outlined' },
+      });
+      expect(style?.hideLabel).toBeFalsy();
+    }
+  });
+
+  it.each([
+    [homeIconDesign, 'joinType', 'miter'],
+    [flowerIconDesign, 'cornerJoin', 'miter'],
+    [bagIconDesign, 'bodyCorners', 'square'],
+  ] as const)('$0.id uses the shared Corner join labels', (design, key, sharpValue) => {
+    const cornerJoin = getAllParameters(design).find((param) => param.key === key);
+    expect(cornerJoin).toMatchObject({
+      label: 'Corner join',
+      options: { round: 'Round', [sharpValue]: 'Sharp', bevel: 'Beveled' },
+    });
+  });
+
+  it('fills the same Home outline and preserves settings saved before Style was added', () => {
+    const design = homeIconDesign;
+    const outlined = getDefaults(design);
+    const filled = { ...outlined, appearance: 'filled' };
+    const outlinedSvg = buildExportSvg(design, outlined);
+    const filledSvg = buildExportSvg(design, filled);
+    expect(buildArtworkInnerMarkup(design, filled)).toEqual(
+      buildArtworkInnerMarkup(design, outlined).replace('fill="none"', 'fill="#47453f"')
+    );
+    expect(importSettingsFromText(design, filledSvg)).toEqual(filled);
+
+    const previousSvg = outlinedSvg.replace('"appearance":"outlined",', '');
+    expect(importSettingsFromText(design, previousSvg)).toEqual(outlined);
+    const previousSettings = { ...outlined };
+    delete previousSettings.appearance;
+    expect(validateSettings(design, previousSettings)).toEqual(outlined);
+    expect(() => validateSettings(design, { ...previousSettings, appearance: null })).toThrow(/Style/);
+  });
+});
+
 describe('SVG generation and round-trip import/export', () => {
   const allDesigns = [...listDesigns(), roundedShapeTemplate];
 
@@ -364,17 +410,21 @@ describe('editor-specific geometry and edge cases', () => {
     expect(validateSettings(homeIconDesign, settings)).toEqual(settings);
   });
 
-  it('bag-icon: supports outlined mode, square corners, and handle measurements', () => {
+  it.each([
+    ['square', 'miter'],
+    ['bevel', 'bevel'],
+  ])('bag-icon: defaults to Outlined and exports %s corners', (bodyCorners, join) => {
     const defaults = getDefaults(bagIconDesign);
+    expect(defaults.appearance).toBe('outlined');
     const next = validateSettings(bagIconDesign, {
       ...defaults,
-      appearance: 'outlined',
-      bodyCorners: 'square',
+      bodyCorners,
       curveOffset: 0,
     });
     const svg = buildExportSvg(bagIconDesign, next);
     expect(svg).toContain('fill="none"');
-    expect(svg).toContain('stroke-miterlimit="');
+    expect(svg).toContain(`stroke-linejoin="${join}"`);
+    expect(svg.includes('stroke-miterlimit="')).toBe(join === 'miter');
     expect(importSettingsFromText(bagIconDesign, svg)).toEqual(next);
 
     const extra = bagIconDesign.getSectionExtra?.('handle-construction', next as any);

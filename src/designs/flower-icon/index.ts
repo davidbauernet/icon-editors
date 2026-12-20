@@ -1,5 +1,6 @@
 import { roundNumber, svgNode } from '~/lib/svg';
 import type { IconDesign } from '~/lib/types';
+import { cornerJoinOptions, defaultIconColor, styleOptions } from '../appearance';
 import {
   defaultKeyframes,
   drawBezierHandles,
@@ -216,8 +217,7 @@ export const flowerIconDesign: IconDesign<FlowerIconParams, FlowerExtraState> = 
           type: 'choice',
           label: 'Style',
           options: {
-            filled: 'Filled',
-            outlined: 'Outlined',
+            ...styleOptions,
             outerEdge: 'Outer edge',
           },
           initial: 'outlined',
@@ -228,7 +228,7 @@ export const flowerIconDesign: IconDesign<FlowerIconParams, FlowerExtraState> = 
           key: 'color',
           type: 'color',
           label: 'Icon color',
-          initial: '#42413d',
+          initial: defaultIconColor,
           constraint: 'Sets the color of the outline and fill.',
         },
         {
@@ -247,7 +247,7 @@ export const flowerIconDesign: IconDesign<FlowerIconParams, FlowerExtraState> = 
           type: 'choice',
           label: 'Corner join',
           initial: 'round',
-          options: { round: 'Round', miter: 'Sharp', bevel: 'Beveled' },
+          options: cornerJoinOptions,
           constraint:
             'Shapes pointed tips and bases. A 90° tip or base angle makes that point smooth in every join style. Outer edge also adds joins where petals cross.',
         },

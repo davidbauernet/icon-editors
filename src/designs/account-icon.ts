@@ -1,5 +1,6 @@
 import { roundNumber, svgNode } from '~/lib/svg';
 import type { IconDesign, LimitsMap } from '~/lib/types';
+import { defaultIconColor, styleOptions } from './appearance';
 
 export interface AccountIconParams {
   appearance: 'filled' | 'outlined';
@@ -140,9 +141,8 @@ export const accountIconDesign: IconDesign<AccountIconParams> = {
         {
           key: 'appearance',
           type: 'choice',
-          label: 'Appearance',
-          hideLabel: true,
-          options: { filled: 'Filled', outlined: 'Outlined' },
+          label: 'Style',
+          options: styleOptions,
           initial: 'outlined',
           constraint:
             'Both styles share the same silhouette. Outlined leaves the head and torso open.',
@@ -151,7 +151,7 @@ export const accountIconDesign: IconDesign<AccountIconParams> = {
           key: 'color',
           type: 'color',
           label: 'Icon color',
-          initial: '#47453f',
+          initial: defaultIconColor,
           constraint: 'One color is used for the head and torso.',
         },
         {
