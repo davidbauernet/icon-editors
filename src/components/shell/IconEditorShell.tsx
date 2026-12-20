@@ -52,8 +52,8 @@ export interface IconEditorShellProps {
 }
 
 const STATIC_HELP: Record<string, string> = {
-  guides: 'Guides · The 12 × 12 grid, axes, and construction lines appear only in the preview.',
-  zoom: 'Zoom · Choose a zoom preset or Ctrl/Cmd + scroll on the stage. Drag or use arrow keys when zoomed in.',
+  guides: 'Guides · Press Ctrl/Cmd + G to toggle the preview grid, axes, and construction lines.',
+  zoom: 'Zoom · Choose a preset or Ctrl/Cmd + scroll on the stage. Ctrl/Cmd + 0 returns to 100%. Drag or use arrow keys when zoomed in.',
   superPetal: '3D super petal · Drag to orbit, Ctrl+scroll (or − / +) to zoom, double-click to reset. Each petal turns by its angle from upright. The circle’s radius is one quarter of the longest petal length.',
 };
 
@@ -73,7 +73,6 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
     extra: ParamRecord;
     history: HistoryState;
     snapshots: SnapshotEntry[];
-    showGuides: boolean;
     activeHelp: string | null;
     highlightedPair: number | null;
     status: string;
@@ -84,7 +83,6 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
     extra: design.initialExtraState ? design.initialExtraState() : {},
     history: createHistoryState(),
     snapshots: [],
-    showGuides: true,
     activeHelp: null,
     highlightedPair: null,
     status: '',
@@ -432,10 +430,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
           highlightMarkup={highlightMarkup}
           highlightOpacity={highlightOpacity}
           guidesMarkup={guidesMarkup}
-          showGuides={state.showGuides}
-          onToggleGuides$={(checked) => {
-            state.showGuides = checked;
-          }}
+          shortcutsDisabled={state.dialogOpen}
           onHoverHelp$={handleHoverHelp}
         />
         <SnapshotStrip

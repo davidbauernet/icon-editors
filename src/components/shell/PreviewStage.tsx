@@ -12,8 +12,7 @@ export interface PreviewStageProps {
   highlightMarkup?: string;
   highlightOpacity?: number;
   guidesMarkup: string;
-  showGuides: boolean;
-  onToggleGuides$: QRL<(checked: boolean) => void>;
+  shortcutsDisabled: boolean;
   onHoverHelp$: QRL<(key: string, active?: boolean) => void>;
 }
 
@@ -22,16 +21,16 @@ const ZOOM_PRESETS = [MIN_ZOOM, 100, 125, 150, 200, 300, 400];
 const BASE_HALF = 72;
 
 export const PreviewStage = component$<PreviewStageProps>(
-  ({
-    designTitle,
-    artworkMarkup,
-    highlightMarkup,
-    highlightOpacity,
-    guidesMarkup,
-    showGuides,
-    onToggleGuides$,
-    onHoverHelp$,
-  }) => {
+  (props) => {
+    const {
+      designTitle,
+      artworkMarkup,
+      highlightMarkup,
+      highlightOpacity,
+      guidesMarkup,
+      onHoverHelp$,
+    } = props;
+    const showGuides = useSignal(true);
     const zoom = useSignal(100);
     const panX = useSignal(0);
     const panY = useSignal(0);
@@ -51,6 +50,30 @@ export const PreviewStage = component$<PreviewStageProps>(
       zoom.value = clamped;
       clampPan(panX.value, panY.value, clamped);
     });
+
+    useVisibleTask$(({ cleanup }) => {
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (
+          props.shortcutsDisabled ||
+          event.defaultPrevented ||
+          event.isComposing ||
+          !(event.ctrlKey || event.metaKey) ||
+          event.altKey ||
+          event.shiftKey
+        ) return;
+
+        if (event.key.toLowerCase() === 'g') {
+          event.preventDefault();
+          if (!event.repeat) showGuides.value = !showGuides.value;
+        } else if (event.key === '0') {
+          event.preventDefault();
+          setZoom(100);
+        }
+      };
+
+      window.addEventListener('keydown', onKeyDown);
+      cleanup(() => window.removeEventListener('keydown', onKeyDown));
+    }, { strategy: 'document-ready' });
 
     useVisibleTask$(({ track, cleanup }) => {
       const el = track(() => svgRef.value);
@@ -83,6 +106,7 @@ export const PreviewStage = component$<PreviewStageProps>(
             <span>Zoom</span>
             <select
               aria-label="Preview zoom"
+              aria-keyshortcuts="Control+0 Meta+0"
               value={String(zoom.value)}
               onChange$={(_, el) => setZoom(Number(el.value))}
             >
@@ -159,7 +183,7 @@ export const PreviewStage = component$<PreviewStageProps>(
                 />
               </pattern>
             </defs>
-            {showGuides && (
+            {showGuides.value && (
               <g aria-hidden="true">
                 <rect
                   x="-60"
@@ -187,7 +211,7 @@ export const PreviewStage = component$<PreviewStageProps>(
                 dangerouslySetInnerHTML={highlightMarkup}
               />
             )}
-            {showGuides && guidesMarkup && (
+            {showGuides.value && guidesMarkup && (
               <g aria-hidden="true" dangerouslySetInnerHTML={guidesMarkup} />
             )}
           </svg>
@@ -200,8 +224,11 @@ export const PreviewStage = component$<PreviewStageProps>(
         >
           <input
             type="checkbox"
-            checked={showGuides}
-            onChange$={(_, el) => onToggleGuides$(el.checked)}
+            aria-keyshortcuts="Control+G Meta+G"
+            checked={showGuides.value}
+            onChange$={(_, el) => {
+              showGuides.value = el.checked;
+            }}
           />
           Guides
         </label>
