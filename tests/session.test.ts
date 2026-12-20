@@ -23,6 +23,16 @@ function editor(design: IconDesign) {
 }
 
 describe('editor session', () => {
+  it('refits the opposite curve when a sharp Bag corner becomes a miter', () => {
+    const { state, edit, save } = editor(bag);
+    edit('bodyCorners', 'square');
+    edit('topCurveOffset', 50.4);
+    edit('curveOffset', 0);
+    expect(state.values).toMatchObject({ topCurveOffset: 50.2, curveOffset: 0, sideAngle: 84 });
+    expect(createSession(bag, save.mock.lastCall![1]).values).toEqual(state.values);
+    expect(importSettingsFromText(bag, buildExportSvg(bag, state.values))).toEqual(state.values);
+  });
+
   function lockedFlower(topLength: number, baseLength: number) {
     const session = editor(flower);
     const [top, base] = getDefaults(flower).profileKeyframes;

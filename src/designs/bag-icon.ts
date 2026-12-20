@@ -369,7 +369,7 @@ function parameterLimits(settings: BagIconParams): LimitsMap {
   };
 }
 
-function fitAfterStrokeChange(settings: BagIconParams): void {
+function fitBodyAndHandle(settings: BagIconParams): void {
   const square = settings.bodyCorners === 'square';
   while (true) {
     const squareBase = square && settings.curveOffset === 0;
@@ -619,8 +619,12 @@ export const bagIconDesign: IconDesign<BagIconParams> = {
     if (changedKey === 'bagHeight' || changedKey === 'lineWeight') {
       p.handleHeight = Math.min(p.handleHeight, roundToTenth(size - p.bagHeight));
     }
-    if (changedKey === 'lineWeight' || changedKey === 'bodyCorners') {
-      fitAfterStrokeChange(p);
+    // A sharp corner starts consuming miter space as its curve reaches zero.
+    const newMiter = p.bodyCorners === 'square' &&
+      ((changedKey === 'curveOffset' && p.curveOffset === 0) ||
+       (changedKey === 'topCurveOffset' && p.topCurveOffset === 0));
+    if (changedKey === 'lineWeight' || changedKey === 'bodyCorners' || newMiter) {
+      fitBodyAndHandle(p);
     }
   },
   draw(svg, p) {
