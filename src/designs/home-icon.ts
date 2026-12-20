@@ -8,7 +8,7 @@ export interface HomeIconParams {
   roofRise: number;
   apexCurveOffset: number;
   eaveJoinRadius: number;
-  roofBand: number;
+  eaveTipRadius: number;
   wallHeight: number;
   floorWidth: number;
   curveOffset: number;
@@ -24,7 +24,7 @@ const ranges: Record<string, [number, number]> = {
   roofRise: [8, 72],
   apexCurveOffset: [0, 2 * halfCanvas],
   eaveJoinRadius: [0, halfCanvas],
-  roofBand: [2, 24],
+  eaveTipRadius: [1, 12],
   wallHeight: [24, 106],
   floorWidth: [10, 2 * halfCanvas],
   curveOffset: [0, 60],
@@ -71,7 +71,7 @@ interface RoofFrame {
 
 function roofFrame(p: HomeIconParams): RoofFrame {
   const inset = p.lineWeight / 2;
-  const radius = p.roofBand / 2;
+  const radius = p.eaveTipRadius;
   const eaveX = halfCanvas - radius - inset;
   const wallX = p.floorWidth / 2 - inset;
   const slope = p.roofRise / eaveX;
@@ -161,7 +161,7 @@ function roofOutlineFits(
 ): boolean {
   const { radius, eaveX, sine, wallX } = roof;
   return (
-    p.roofBand + tolerance >= 2 * p.lineWeight &&
+    radius + tolerance >= p.lineWeight &&
     apexClearance(p, roof) >= -tolerance &&
     wallX <= eaveX - radius * sine + tolerance &&
     wallX + tolerance >= minimumWallX(p.lineWeight) &&
@@ -296,20 +296,27 @@ function roofPaths(frame: RoofFrame, apex: CurvePoints, join: EaveJoin, apexOffs
   const leftUnderEave = `L ${point(...leftTipEntry)}`;
   const rightUnderEave = `L ${point(join.eaveX, join.eaveY)}`;
   const peak = apexOffset > 0 && quadraticCurve(apex);
-  const roof = [
+  const leftEave = [
     `M ${point(-wallX, join.wallY)}`,
     leftJoin,
     !join.onTip && leftUnderEave,
     leftTipBottom,
     `${arc} ${point(...leftTipExit)}`,
-    `L ${point(...apex.start)}`,
-    peak,
-    `L ${point(...rightTipEntry)}`,
+  ].filter(Boolean).join(' ');
+  const rightEave = [
     `${arc} ${point(eaveX + radius, eaveY)}`,
     rightTipBottom,
     !join.onTip && rightUnderEave,
     rightJoin,
   ].filter(Boolean).join(' ');
+  const roof = [
+    leftEave,
+    `L ${point(...apex.start)}`,
+    peak,
+    `L ${point(...rightTipEntry)}`,
+    rightEave,
+  ].filter(Boolean).join(' ');
+  const eaves = [leftEave, `M ${point(...rightTipEntry)} ${rightEave}`];
   // When a wall join meets a tip directly, width changes their arc spans
   // instead of changing a straight run under the eave.
   const eaveUndersides = join.onTip
@@ -322,7 +329,7 @@ function roofPaths(frame: RoofFrame, apex: CurvePoints, join: EaveJoin, apexOffs
         `M ${point(...rightTipExit)} ${rightUnderEave}`,
       ];
   return {
-    roof, peak, leftJoin, rightJoin, eaveUndersides,
+    roof, peak, leftJoin, rightJoin, eaves, eaveUndersides,
     leftTipEntry, leftTipExit, rightTipEntry, rightTipExit,
   };
 }
@@ -399,7 +406,7 @@ function homeGeometry(p: HomeIconParams) {
 function parameterPaths(p: HomeIconParams, shape: ReturnType<typeof homeGeometry>, key: string): string[] {
   const {
     roof, wallRuns, floorRuns, doorJambs, doorOpening, outline, apex, peak,
-    join, leftJoin, rightJoin, eaveUndersides,
+    join, leftJoin, rightJoin, eaves, eaveUndersides,
     wallX, baseY, leftBase, rightBase, leftDoor, rightDoor, doorRadius, springY,
   } = shape;
   const point = svgCoordinates;
@@ -411,8 +418,9 @@ function parameterPaths(p: HomeIconParams, shape: ReturnType<typeof homeGeometry
     case 'joinType':
       return [outline];
     case 'roofRise':
-    case 'roofBand':
       return [roof];
+    case 'eaveTipRadius':
+      return eaves;
     case 'floorWidth':
       return [...floorRuns, ...eaveUndersides, ...(join.onTip ? wallRuns : [])];
     case 'wallHeight':
@@ -584,11 +592,11 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
           'The join must fit above the bottom curve.'
         ),
         distance(
-          'roofBand',
-          'Eave tip diameter',
-          11,
-          'Measured across each rounded tip at the stroke centerline.',
-          'The diameter must be at least twice the line weight and leave room for the eaves to meet the walls.'
+          'eaveTipRadius',
+          'Eave tip radius',
+          5.5,
+          'Measured from B and C to each rounded tip’s stroke centerline.',
+          'The radius must be at least the line weight and leave room for the eaves to meet the walls.'
         ),
       ],
     },
@@ -655,7 +663,7 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
     const maxEaveRun =
       (p.wallHeight - p.lineWeight + radius * (inverseCosine - 1)) / slope;
     const minDoorWidth = minimumDoorWidth(p.lineWeight);
-    const bandRange: [number, number] = [2 * p.lineWeight, ranges.roofBand[1]];
+    const tipRadiusRange: [number, number] = [p.lineWeight, ranges.eaveTipRadius[1]];
     const [minRise, maxRise] = ranges.roofRise;
     const riseFits = (roofRise: number) => roofFits({ ...p, roofRise });
     return {
@@ -671,13 +679,13 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
       ],
       apexCurveOffset: [minimumApexCurve(roof), maximumApexCurve(roof)],
       eaveJoinRadius: [0, maximumEaveJoinRadius(p, roof)],
-      roofBand: [
+      eaveTipRadius: [
         rangeEdge(
-          bandRange,
-          (roofBand) => eaveClearance({ ...p, roofBand }) >= -tolerance,
+          tipRadiusRange,
+          (eaveTipRadius) => eaveClearance({ ...p, eaveTipRadius }) >= -tolerance,
           'min'
         ),
-        rangeEdge(bandRange, (roofBand) => roofOutlineFits({ ...p, roofBand })),
+        rangeEdge(tipRadiusRange, (eaveTipRadius) => roofOutlineFits({ ...p, eaveTipRadius })),
       ],
       wallHeight: wallHeightRange(p, roof),
       floorWidth: [

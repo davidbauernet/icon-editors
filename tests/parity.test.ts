@@ -127,6 +127,20 @@ describe('editor-specific geometry and edge cases', () => {
     expect(artwork).toContain('L 55.936 8.262 A 5.5 5.5 0 0 1 58 12.557 A 5.5 5.5 0 0 1 49.064 16.851');
   });
 
+  it('home-icon: applies the eave tip radius directly to both tips', () => {
+    const settings = validateSettings(homeIconDesign, {
+      ...getDefaults(homeIconDesign),
+      eaveTipRadius: 6.3,
+    }) as HomeIconParams;
+    const svg = buildExportSvg(homeIconDesign, settings);
+    expect(svg.match(/ A 6\.3 6\.3 0 0 1 /g)).toHaveLength(4);
+    expect(svg).toMatch(/ A 6\.3 6\.3 0 0 1 -58 /);
+    expect(svg).toMatch(/ A 6\.3 6\.3 0 0 1 58 /);
+    expect(importSettingsFromText(homeIconDesign, svg)).toEqual(settings);
+    expect(homeIconDesign.limits!(settings).eaveTipRadius[0]).toBe(settings.lineWeight);
+    expect(() => validateSettings(homeIconDesign, { ...settings, eaveTipRadius: 3.9 })).toThrow();
+  });
+
   it('home-icon: draws a shared tangent when each eave join meets its tip', () => {
     const settings = validateSettings(homeIconDesign, {
       ...getDefaults(homeIconDesign),
@@ -190,6 +204,10 @@ describe('editor-specific geometry and edge cases', () => {
       ' d="M 43 12 V 56"',
       ' d="M -43 56 V 12"',
     ]);
+    expect(highlight('eaveTipRadius').match(/ d="([^"]+)"/g)).toEqual([
+      ' d="M -43 12 L -49.064 16.851 A 5.5 5.5 0 0 1 -58 12.557 A 5.5 5.5 0 0 1 -55.936 8.262"',
+      ' d="M 55.936 8.262 A 5.5 5.5 0 0 1 58 12.557 A 5.5 5.5 0 0 1 49.064 16.851 L 43 12"',
+    ]);
     expect(highlight('floorWidth').match(/ d="([^"]+)"/g)).toEqual([
       ' d="M 41 58 H 11"',
       ' d="M -11 58 H -41"',
@@ -209,6 +227,10 @@ describe('editor-specific geometry and edge cases', () => {
     settings.floorWidth = 102;
     expect(highlight('floorWidth').match(/ A 4 4 0 0 0 /g)).toHaveLength(2);
     expect(highlight('floorWidth')).not.toContain(' Q ');
+    const directEaves = highlight('eaveTipRadius');
+    expect(directEaves.match(/ A 5\.5 5\.5 0 0 1 /g)).toHaveLength(4);
+    expect(directEaves.match(/ A 4 4 0 0 0 /g)).toHaveLength(2);
+    expect(directEaves).not.toMatch(/ [LQ] /);
 
     expect(buildExportSvg(homeIconDesign, settings)).not.toContain('parameter-highlight');
   });
@@ -259,7 +281,7 @@ describe('editor-specific geometry and edge cases', () => {
       lineWeight: 1,
       roofRise: 61.6,
       apexCurveOffset: 77.7,
-      roofBand: 24,
+      eaveTipRadius: 12,
       floorWidth: 13,
       wallHeight: 102.6,
       doorWidth: 8,
