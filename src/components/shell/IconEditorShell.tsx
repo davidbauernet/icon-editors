@@ -255,11 +255,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
   // Keyboard shortcuts for undo/redo
   useVisibleTask$(({ cleanup }) => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey)) return;
-      const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT')) {
-        return;
-      }
+      if (state.dialogOpen || !(event.ctrlKey || event.metaKey)) return;
       if (event.key.toLowerCase() === 'z' && !event.shiftKey) {
         event.preventDefault();
         handleUndo();

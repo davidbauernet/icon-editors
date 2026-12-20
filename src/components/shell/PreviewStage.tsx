@@ -17,7 +17,8 @@ export interface PreviewStageProps {
   onHoverHelp$: QRL<(key: string, active?: boolean) => void>;
 }
 
-const ZOOM_PRESETS = [100, 125, 150, 200, 300, 400];
+const MIN_ZOOM = 25;
+const ZOOM_PRESETS = [MIN_ZOOM, 100, 125, 150, 200, 300, 400];
 const BASE_HALF = 72;
 
 export const PreviewStage = component$<PreviewStageProps>(
@@ -46,7 +47,7 @@ export const PreviewStage = component$<PreviewStageProps>(
     });
 
     const setZoom = $((nextZoom: number) => {
-      const clamped = Math.max(100, Math.min(400, Math.round(nextZoom)));
+      const clamped = Math.max(MIN_ZOOM, Math.min(400, Math.round(nextZoom)));
       zoom.value = clamped;
       clampPan(panX.value, panY.value, clamped);
     });
