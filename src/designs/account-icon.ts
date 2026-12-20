@@ -1,4 +1,4 @@
-import { roundNumber, svgNode } from '~/lib/svg';
+import { ICON_HALF, ICON_SIZE, roundNumber, svgNode } from '~/lib/svg';
 import type { IconDesign, LimitsMap } from '~/lib/types';
 import { defaultIconColor, defaultLineWeight, styleOptions } from './appearance';
 
@@ -6,6 +6,7 @@ export interface AccountIconParams {
   appearance: 'filled' | 'outlined';
   color: string;
   lineWeight: number;
+  height: number;
   headTorsoRatio: number;
   neckHeight: number;
   curveOffset: number;
@@ -29,8 +30,8 @@ function shoulderTail(
   return [mix(mix(first, middle), tailControl), tailControl, last, end];
 }
 
-function dimensions({ headTorsoRatio, neckHeight }: AccountIconParams) {
-  const availableHeight = 120 - neckHeight;
+function dimensions({ height, headTorsoRatio, neckHeight }: AccountIconParams) {
+  const availableHeight = height - neckHeight;
   const headShare = headTorsoRatio / (100 + headTorsoRatio);
   const torsoShare = 1 - headShare;
   return {
@@ -43,13 +44,13 @@ function dimensions({ headTorsoRatio, neckHeight }: AccountIconParams) {
 }
 
 function geometry(p: AccountIconParams) {
-  const { lineWeight, neckHeight, curveOffset } = p;
+  const { height, lineWeight, neckHeight, curveOffset } = p;
   const { headDiameter } = dimensions(p);
   const inset = lineWeight / 2;
-  const side = roundNumber(60 - inset);
+  const side = roundNumber(ICON_HALF - inset);
   const bottom = side;
   const headRadius = roundNumber(headDiameter / 2 - inset);
-  const headY = roundNumber(-60 + headRadius + inset);
+  const headY = roundNumber(ICON_HALF - height + headRadius + inset);
   const headBottom = roundNumber(headY + headRadius + inset);
   const torsoTop = roundNumber(headBottom + neckHeight);
   const shoulderTop = roundNumber(torsoTop + inset);
@@ -98,7 +99,7 @@ function geometry(p: AccountIconParams) {
   const [[startX], [firstX, firstY], [secondX, secondY]] = shoulder;
   const connectsAcrossTop = join.x < startX;
   const showBottomLine = p.appearance === 'filled' || p.showBottomLine;
-  const sideEnd = !showBottomLine && curveOffset === 0 ? 60 : cornerSide;
+  const sideEnd = !showBottomLine && curveOffset === 0 ? ICON_HALF : cornerSide;
   const base = showBottomLine
     ? `H ${-cornerBase}`
     : `M ${-cornerBase} ${curveOffset > 0 ? bottom : sideEnd}`;
@@ -186,6 +187,19 @@ export const accountIconDesign: IconDesign<AccountIconParams> = {
       label: 'Head',
       parameters: [
         {
+          key: 'height',
+          type: 'number',
+          label: 'Height',
+          unit: 'px',
+          min: 1,
+          max: ICON_SIZE,
+          step: 0.1,
+          initial: ICON_SIZE,
+          defaultWhenMissing: true,
+          hint: 'Sets how high the head reaches above the bottom of the frame.',
+          constraint: 'The head and torso resize to keep their ratio and neck gap.',
+        },
+        {
           key: 'headTorsoRatio',
           type: 'number',
           label: 'Head-to-torso ratio',
@@ -196,7 +210,7 @@ export const accountIconDesign: IconDesign<AccountIconParams> = {
           initial: 122.2,
           hint: 'At 100%, the head is as wide as the torso is tall.',
           constraint:
-            'A larger ratio gives the head more height. The head and base stay flush with the canvas edges.',
+            'A larger ratio gives the head more of the available height.',
         },
         {
           key: 'neckHeight',
@@ -241,7 +255,7 @@ export const accountIconDesign: IconDesign<AccountIconParams> = {
     },
   ],
   limits(p): LimitsMap {
-    const { lineWeight, neckHeight } = p;
+    const { height, lineWeight, neckHeight } = p;
     const { availableHeight, headShare, torsoShare, headDiameter, torsoHeight } =
       dimensions(p);
     const minimumOpening = 8;
@@ -270,14 +284,18 @@ export const accountIconDesign: IconDesign<AccountIconParams> = {
           torsoHeight + neckHeight - minimumOpening
         ),
       ],
+      height: [
+        neckHeight + Math.max(minimumHeadHere / headShare, minimumTorsoHere / torsoShare),
+        neckHeight + maximumHeadDiameter / headShare,
+      ],
       headTorsoRatio: [ratio(minimumHeadHere), ratio(maximumHeadHere)],
       neckHeight: [
         Math.max(
-          120 - maximumHeadDiameter / headShare,
-          -(120 * headShare + lineWeight) / (2 - headShare),
-          (minimumOpening + lineWeight - 120 * torsoShare) / headShare
+          height - maximumHeadDiameter / headShare,
+          -(height * headShare + lineWeight) / (2 - headShare),
+          (minimumOpening + lineWeight - height * torsoShare) / headShare
         ),
-        120 - minimumPartSize / Math.min(headShare, torsoShare),
+        height - minimumPartSize / Math.min(headShare, torsoShare),
       ],
       curveOffset: [
         0,
@@ -313,6 +331,7 @@ export const accountIconDesign: IconDesign<AccountIconParams> = {
       case 'appearance':
       case 'color':
       case 'lineWeight':
+      case 'height':
       case 'headTorsoRatio':
         layer.append(svgNode('path', { d: torso, ...paint }), svgNode('circle', { ...head, ...paint }));
         break;

@@ -22,10 +22,6 @@ export function getDefaults(design: IconDesign): ParamRecord {
   return defaults;
 }
 
-function choiceDefaultsWhenMissing(param: ParameterDef) {
-  return param.type === 'choice' && param.defaultWhenMissing === true;
-}
-
 export function computeBounds(
   param: Pick<NumberParameter, 'key' | 'min' | 'max' | 'step'>,
   limits: LimitsMap = {}
@@ -64,7 +60,7 @@ export function validateSettings(
   const expectedKeys = parameters.map((p) => p.key);
   const actualKeys = Object.keys(input);
   const missing = parameters.some((param) =>
-    !Object.hasOwn(input, param.key) && !choiceDefaultsWhenMissing(param)
+    !Object.hasOwn(input, param.key) && !param.defaultWhenMissing
   );
   const extra = actualKeys.filter((k) => !expectedKeys.includes(k));
   if (missing || extra.length > 0) {
@@ -75,9 +71,7 @@ export function validateSettings(
 
   const next: ParamRecord = {};
   for (const param of parameters) {
-    const value = !Object.hasOwn(input, param.key) && choiceDefaultsWhenMissing(param)
-      ? param.initial
-      : input[param.key];
+    const value = Object.hasOwn(input, param.key) ? input[param.key] : param.initial;
     if (param.type === 'number') {
       if (typeof value !== 'number' || !Number.isFinite(value)) {
         throw new Error(`${param.label} must be a number.`);

@@ -162,6 +162,38 @@ describe('parameter highlights', () => {
 });
 
 describe('editor-specific geometry and edge cases', () => {
+  it('account-icon: height positions the head and preserves the neck gap and head-to-torso ratio', () => {
+    const design = accountIconDesign;
+    const values = validateSettings(design, {
+      ...getDefaults(design),
+      height: 96,
+      headTorsoRatio: 100,
+      neckHeight: 8,
+    });
+    const inset = values.lineWeight / 2;
+    const partHeight = (values.height - values.neckHeight) / 2;
+    const top = 60 - values.height;
+    const markup = buildArtworkInnerMarkup(design, values);
+    expect(markup).toContain(`<circle cx="0" cy="${top + partHeight / 2}" r="${partHeight / 2 - inset}"`);
+    expect(markup).toContain(`d="M 0 ${top + partHeight + values.neckHeight + inset} `);
+    expect(markup).toContain(`H ${-(60 - inset - values.curveOffset)}`);
+    const svg = buildExportSvg(design, values);
+    expect(importSettingsFromText(design, svg)).toEqual(values);
+    expect(() => validateSettings(design, { ...values, height: 55 })).toThrow(/Height/);
+  });
+
+  it('account-icon: imports settings and artwork saved before Height was added', () => {
+    const design = accountIconDesign;
+    const defaults = getDefaults(design);
+    const previousSettings = { ...defaults };
+    delete previousSettings.height;
+    const previousSvg = buildExportSvg(design, defaults).replace('"height":120,', '');
+
+    expect(importSettingsFromText(design, JSON.stringify(previousSettings))).toEqual(defaults);
+    expect(importSettingsFromText(design, previousSvg)).toEqual(defaults);
+    expect(() => validateSettings(design, { ...defaults, height: null })).toThrow(/Height/);
+  });
+
   it('account-icon: supports filled mode and hidden bottom line', () => {
     const defaults = getDefaults(accountIconDesign);
     const filled = validateSettings(accountIconDesign, {

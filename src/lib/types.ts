@@ -7,6 +7,8 @@ export interface BaseParameter {
   hint?: string;
   constraint?: string;
   hideLabel?: boolean;
+  /** Use the initial value for saved settings that predate this parameter. */
+  defaultWhenMissing?: boolean;
 }
 
 export interface NumberParameter extends BaseParameter {
@@ -26,8 +28,6 @@ export interface ChoiceParameter extends BaseParameter {
   type: 'choice';
   options: Record<string, string>;
   initial: string;
-  /** Use the initial value for saved settings that predate this choice. */
-  defaultWhenMissing?: boolean;
   isDisabled?: (values: ParamRecord) => boolean;
 }
 
