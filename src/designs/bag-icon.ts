@@ -191,7 +191,8 @@ function maxFlaredAngle({
     const topHalf = edgeHalfWidth(inset, 180 - angle, squareTop);
     const neededHalf = Math.max(
       minimumBase + bodyRise * flare,
-      centerRadius + Math.max(topCurveOffset, legDepth * flare)
+      topCurveOffset,
+      centerRadius + legDepth * flare
     );
     if (neededHalf <= topHalf + 1e-9) low = mid;
     else high = mid - 1;
@@ -247,7 +248,7 @@ function parameterLimits(settings: BagIconParams): LimitsMap {
   const extension = handleExtensionPercent / 100;
   const legDepth = Math.min(bodyRise, extension * (bodyRise + inset));
   const centerRadius = handleRadius - handleHalfWidth(handleRadius, lineWeight);
-  const minimumTop = centerRadius + topCurveOffset;
+  const minimumTop = Math.max(centerRadius, topCurveOffset);
   const combinedOffset = curveOffset + topCurveOffset;
   const sideLength = bodyRise / wall.rise;
   const curveAngle =
@@ -276,7 +277,7 @@ function parameterLimits(settings: BagIconParams): LimitsMap {
           centerRadius,
           legDepth,
         });
-  const maxCenterRadius = topHalf - Math.max(topCurveOffset, legDepth * flare);
+  const maxCenterRadius = topHalf - legDepth * flare;
 
   let maxBodyRise =
     wall.slope > 0 ? (baseHalf - minimumTop) / wall.slope : Infinity;
@@ -300,10 +301,7 @@ function parameterLimits(settings: BagIconParams): LimitsMap {
     ],
     topCurveOffset: [
       0,
-      Math.min(
-        (flared ? half - inset : topHalf) - centerRadius,
-        sideLength - curveOffset
-      ),
+      Math.min(flared ? half - inset : topHalf, sideLength - curveOffset),
     ],
     bagHeight: [
       combinedOffset * wall.rise + lineWeight,
@@ -462,7 +460,7 @@ export const bagIconDesign: IconDesign<BagIconParams> = {
           initial: 0,
           hint: 'Sets how rounded the top corners are.',
           constraint:
-            'The curves share the walls with the bottom curves and leave room for the handle legs.',
+            'The curves must fit across the top and share the walls with the bottom curves.',
         },
         {
           key: 'curveOffset',
