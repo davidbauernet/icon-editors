@@ -30,9 +30,11 @@ describe('appearance controls', () => {
     for (const design of listDesigns()) {
       const style = getAllParameters(design).find((param) => param.key === 'appearance');
       const defaults = getDefaults(design);
-      expect(defaults.color).toBe('#47453f');
+      expect(defaults.color).toBe('#787671');
       expect(defaults.lineWeight).toBe(4);
-      expect(buildExportSvg(design, defaults)).toContain('stroke-width="4"');
+      const svg = buildExportSvg(design, defaults);
+      expect(svg).toContain('stroke="#787671"');
+      expect(svg).toContain('stroke-width="4"');
       expect(style).toMatchObject({
         type: 'choice',
         label: 'Style',
@@ -61,7 +63,7 @@ describe('appearance controls', () => {
     const outlinedSvg = buildExportSvg(design, outlined);
     const filledSvg = buildExportSvg(design, filled);
     expect(buildArtworkInnerMarkup(design, filled)).toEqual(
-      buildArtworkInnerMarkup(design, outlined).replace('fill="none"', 'fill="#47453f"')
+      buildArtworkInnerMarkup(design, outlined).replace('fill="none"', `fill="${outlined.color}"`)
     );
     expect(importSettingsFromText(design, filledSvg)).toEqual(filled);
 
@@ -208,7 +210,7 @@ describe('editor-specific geometry and edge cases', () => {
       showBottomLine: false,
     });
     const svg = buildExportSvg(accountIconDesign, filled);
-    expect(svg).toContain('fill="#47453f"');
+    expect(svg).toContain(`fill="${filled.color}"`);
     expect(importSettingsFromText(accountIconDesign, svg)).toEqual(filled);
   });
 

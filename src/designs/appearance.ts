@@ -1,4 +1,4 @@
-export const defaultIconColor = '#47453f';
+export const defaultIconColor = '#787671';
 export const defaultLineWeight = 4;
 
 export const styleOptions = { filled: 'Filled', outlined: 'Outlined' };
