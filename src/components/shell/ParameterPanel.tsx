@@ -1,32 +1,18 @@
 import { component$, type QRL } from '@qwik.dev/core';
 import { getDesign } from '~/designs';
-import { AngleDial } from '~/designs/flower-icon/controls/AngleDial';
-import { ProfileEditor } from '~/designs/flower-icon/controls/ProfileEditor';
-import { SuperPetalViewer } from '~/designs/flower-icon/controls/SuperPetalViewer';
-import { TransitionGraph } from '~/designs/flower-icon/controls/TransitionGraph';
-import type { FlowerIconParams } from '~/designs/flower-icon/geometry';
-import '~/designs/flower-icon/styles.css';
+import { widgets, type WidgetProps } from '~/designs/widgets';
+import { rangeGestureHandlers, rangeTag } from './rangeGesture';
 import { computeBounds } from '~/lib/io';
 import type {
   LimitsMap,
   NumberParameter,
-  ParamRecord,
   ParameterDef,
   SectionDef,
 } from '~/lib/types';
-import type { SnapBypassSignal } from './snapBypass';
 
-export interface ParameterPanelProps {
+export interface ParameterPanelProps extends Omit<WidgetProps, 'paramKey'> {
   designId: string;
-  snapBypass: SnapBypassSignal;
-  values: ParamRecord;
-  extraState: ParamRecord;
   limits: LimitsMap;
-  highlightedPair: number | null;
-  onChangeParam$: QRL<(key: string, value: unknown, historyTag?: string) => void>;
-  onBatchChange$: QRL<(changes: ParamRecord, historyTag?: string) => void>;
-  onUpdateExtra$: QRL<(nextExtra: ParamRecord) => void>;
-  onHighlightPair$: QRL<(pairIndex: number | null) => void>;
   onHoverHelp$: QRL<(key: string, active?: boolean) => void>;
 }
 
@@ -46,14 +32,35 @@ export const ParameterPanel = component$<ParameterPanelProps>(
     values,
     extraState,
     limits,
-    highlightedPair,
+    highlightTarget,
     onChangeParam$,
-    onUpdateExtra$,
-    onHighlightPair$,
+    onHighlight$,
     onHoverHelp$,
   }) => {
     const design = getDesign(designId);
     if (!design) return null;
+
+    const renderWidget = (name: string, paramKey = name) => {
+      const Widget = widgets[name];
+      if (!Widget) throw new Error(`Unknown editor widget: ${name}`);
+      return (
+        <div
+          key={paramKey}
+          onMouseEnter$={() => onHoverHelp$(paramKey)}
+          onMouseLeave$={() => onHoverHelp$(paramKey, false)}
+        >
+          <Widget
+            paramKey={paramKey}
+            snapBypass={snapBypass}
+            values={values}
+            extraState={extraState}
+            highlightTarget={highlightTarget}
+            onChangeParam$={onChangeParam$}
+            onHighlight$={onHighlight$}
+          />
+        </div>
+      );
+    };
 
     const renderNumber = (param: NumberParameter) => {
       const paramKey = param.key;
@@ -91,13 +98,13 @@ export const ParameterPanel = component$<ParameterPanelProps>(
                   disabled={disabled}
                   aria-label={param.label}
                   value={formatNumberInput(current, param.step)}
-                  onInput$={(_, el) => {
+                  onInput$={async (_, el) => {
                     const num = el.valueAsNumber;
                     if (el.validity.valid && Number.isFinite(num)) {
-                      onChangeParam$(paramKey, num, paramKey);
+                      if (!await onChangeParam$(paramKey, num, paramKey)) el.value = String(current);
                     }
                   }}
-                  onChange$={(_, el) => {
+                  onChange$={async (_, el) => {
                     const step = Number(el.step);
                     const num = el.valueAsNumber;
                     if (!Number.isFinite(num)) {
@@ -109,7 +116,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
                     const nearestStep = Math.round((num - min) / step + 1e-8);
                     const next = Math.min(max, Math.max(min, min + nearestStep * step));
                     el.value = formatNumberInput(next, step);
-                    onChangeParam$(paramKey, Number(el.value), paramKey);
+                    if (!await onChangeParam$(paramKey, Number(el.value), paramKey)) el.value = String(current);
                   }}
                 />
                 {param.unit && <span aria-hidden="true">{param.unit}</span>}
@@ -124,10 +131,11 @@ export const ParameterPanel = component$<ParameterPanelProps>(
             step={param.step}
             disabled={disabled}
             value={current}
-            onInput$={(_, el) => {
+            {...rangeGestureHandlers}
+            onInput$={async (_, el) => {
               const num = Number(el.value);
-              if (Number.isFinite(num)) {
-                onChangeParam$(paramKey, num, paramKey);
+              if (Number.isFinite(num) && !await onChangeParam$(paramKey, num, rangeTag(el, paramKey))) {
+                el.value = String(current);
               }
             }}
           />
@@ -172,8 +180,13 @@ export const ParameterPanel = component$<ParameterPanelProps>(
                     value={val}
                     checked={current === val}
                     disabled={disabled}
-                    onChange$={() => {
-                      if (!disabled) onChangeParam$(paramKey, val);
+                    onChange$={async (_, el) => {
+                      if (!disabled && !await onChangeParam$(paramKey, val)) {
+                        const group = el.closest('[role="radiogroup"]');
+                        group?.querySelectorAll<HTMLInputElement>('input').forEach((radio) => {
+                          radio.checked = radio.value === current;
+                        });
+                      }
                     }}
                   />
                   <span>{label}</span>
@@ -225,65 +238,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
         );
       }
 
-      if (param.type === 'custom') {
-        if (param.widget === 'flower-angle-dial') {
-          return (
-            <div
-              key={paramKey}
-              onMouseEnter$={() => onHoverHelp$(paramKey)}
-              onMouseLeave$={() => onHoverHelp$(paramKey, false)}
-            >
-              <AngleDial
-                snapBypass={snapBypass}
-                values={values as FlowerIconParams}
-                highlightedPair={highlightedPair}
-                onChange$={(next, tag) => onChangeParam$(paramKey, next, tag)}
-                onHighlightPair$={onHighlightPair$}
-              />
-            </div>
-          );
-        }
-        if (param.widget === 'flower-profile-editor') {
-          return (
-            <div
-              key={paramKey}
-              onMouseEnter$={() => onHoverHelp$(paramKey)}
-              onMouseLeave$={() => onHoverHelp$(paramKey, false)}
-            >
-              <ProfileEditor
-                snapBypass={snapBypass}
-                values={values as FlowerIconParams}
-                lockedRatios={(extraState.lockedProfileRatios ?? {}) as Record<string, number[]>}
-                onChangeKeyframes$={(next, tag) =>
-                  onChangeParam$(paramKey, next, tag)
-                }
-                onChangeLocks$={(nextLocks) =>
-                  onUpdateExtra$({ ...extraState, lockedProfileRatios: nextLocks })
-                }
-              />
-            </div>
-          );
-        }
-        if (param.widget === 'flower-transition-graph') {
-          return (
-            <div
-              key={paramKey}
-              onMouseEnter$={() => onHoverHelp$(paramKey)}
-              onMouseLeave$={() => onHoverHelp$(paramKey, false)}
-            >
-              <TransitionGraph
-                snapBypass={snapBypass}
-                values={values as FlowerIconParams}
-                highlightedPair={highlightedPair}
-                onChange$={(next, tag) => onChangeParam$(paramKey, next, tag)}
-                onHighlightPair$={onHighlightPair$}
-              />
-            </div>
-          );
-        }
-      }
-
-      return null;
+      return renderWidget(param.widget, paramKey);
     };
 
     const renderSection = (section: SectionDef) => {
@@ -295,18 +250,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
       return (
         <section key={section.label} class="parameter-section">
           <h3>{section.label}</h3>
-          {section.widget === 'flower-super-petal' ? (
-            <div
-              onMouseEnter$={() => onHoverHelp$('superPetal')}
-              onMouseLeave$={() => onHoverHelp$('superPetal', false)}
-            >
-              <SuperPetalViewer
-                values={values as FlowerIconParams}
-                highlightedPair={highlightedPair}
-                onHighlightPair$={onHighlightPair$}
-              />
-            </div>
-          ) : (
+          {section.widget ? renderWidget(section.widget) : (
             <div class={section.inline ? 'inline-controls' : undefined}>
               {section.parameters.map((param) => renderParameter(param))}
             </div>

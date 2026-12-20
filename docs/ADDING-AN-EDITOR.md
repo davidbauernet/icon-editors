@@ -13,10 +13,12 @@ See [Designing Icon Editor Controls](DESIGNING-CONTROLS.md) for interaction patt
    - `localStorage` keys for auto-saved parameters and pinned snapshots
 3. **Define `sections` and `parameters`**:
    - Built-in control types: `number`, `choice`, `color`, `checkbox`, and `custom`.
+   - Register custom Qwik controls in [the widget registry](../src/designs/widgets.ts). Supply optional section help through `widgetHelp`, keyed by widget name. Keep UI imports out of the drawing module.
    - Keep parameter `key` names stable once you start exporting SVGs so round-trip imports keep working.
 4. **Implement `draw(svg, p)`** (and optional `limits(p)`, `fit(p, changedKey)`, `drawGuides(layer, p)`):
+   - Implement `validateGeometry(p)` for constraints that combine several parameters. Both interactive edits and imported settings must pass this check. Use `fit` for adjustments to interactive edits only.
    - The canvas is `120 × 120` with a centered `viewBox="-60 -60 120 120"`.
    - Append SVG elements via `svgNode(tag, attributes)` from `~/lib/svg`.
    - Put construction marks in `drawGuides(layer, p)` so they appear only in the preview stage and stay out of SVG exports.
 5. **Register the design**: Import and add your design to `DESIGNS` in [`src/designs/index.ts`](../src/designs/index.ts). It automatically appears in the `/` gallery and its own `/<id>/` route.
-6. **Add tests**: Add default-render and round-trip assertions in `tests/parity.test.ts` and run `bun test`.
+6. **Add tests**: Add default-render and round-trip assertions in `tests/parity.test.ts` and run `bun run test` and `bun run typecheck`.

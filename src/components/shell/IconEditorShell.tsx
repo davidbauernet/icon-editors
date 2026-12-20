@@ -2,20 +2,14 @@ import {
   $,
   component$,
   noSerialize,
+  useComputed$,
   useSignal,
   useStore,
   useVisibleTask$,
 } from '@qwik.dev/core';
 import { getDesign } from '~/designs';
-import {
-  cloneState,
-  createHistoryState,
-  entriesEqual,
-  popRedo,
-  popUndo,
-  pushHistoryEntry,
-  type HistoryState,
-} from '~/lib/history';
+import { cloneState, type HistoryTag } from '~/lib/history';
+import { applyAction, createSession, type EditorSession, type EditorAction } from '~/lib/session';
 import {
   computeBounds,
   getAllParameters,
@@ -27,15 +21,11 @@ import {
   loadDesignValues,
   loadRawSnapshots,
   MAX_SNAPSHOTS,
-  saveDesignValues,
   saveSnapshots,
 } from '~/lib/storage';
 import {
-  buildArtworkInnerMarkup,
-  buildExportSvg,
-  buildGuidesMarkup,
+  buildPreview,
   buildThumbnailSvg,
-  roundNumber,
   serializeChildren,
   svgNode,
 } from '~/lib/svg';
@@ -54,7 +44,6 @@ export interface IconEditorShellProps {
 const STATIC_HELP: Record<string, string> = {
   guides: 'Guides · Press Ctrl/Cmd + G to toggle the preview grid, axes, and construction lines.',
   zoom: 'Zoom · Choose a preset or Ctrl/Cmd + scroll on the stage. Ctrl/Cmd + 0 returns to 100%. Drag or use arrow keys when zoomed in.',
-  superPetal: '3D super petal · Drag to orbit, Ctrl+scroll (or − / +) to zoom, double-click to reset. Each petal turns by its angle from upright. The circle’s radius is one quarter of the longest petal length.',
 };
 
 export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) => {
@@ -68,29 +57,23 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
     );
   }
 
-  const state = useStore<{
-    values: ParamRecord;
-    extra: ParamRecord;
-    history: HistoryState;
+  const state = useStore<EditorSession & {
     snapshots: SnapshotEntry[];
     activeHelp: string | null;
-    highlightedPair: number | null;
+    highlightTarget: number | null;
     status: string;
     statusError: boolean;
     dialogOpen: boolean;
   }>({
-    values: getDefaults(design),
-    extra: design.initialExtraState ? design.initialExtraState() : {},
-    history: createHistoryState(),
+    ...createSession(design),
     snapshots: [],
     activeHelp: null,
-    highlightedPair: null,
+    highlightTarget: null,
     status: '',
     statusError: false,
     dialogOpen: false,
   });
 
-  const hydrated = useSignal(false);
   const snapBypass: SnapBypassSignal = useSignal();
 
   useVisibleTask$(({ cleanup }) => {
@@ -105,17 +88,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
     const activeDesign = getDesign(id);
     if (!activeDesign) return;
 
-    const saved = loadDesignValues(id);
-    if (saved) {
-      try {
-        state.values = restoreSavedSettings(activeDesign, saved);
-      } catch {
-        state.values = getDefaults(activeDesign);
-      }
-    } else {
-      state.values = getDefaults(activeDesign);
-    }
-
+    Object.assign(state, createSession(activeDesign, loadDesignValues(id)));
     const rawSnaps = loadRawSnapshots(id);
     const validSnaps: SnapshotEntry[] = [];
     for (const entry of rawSnaps) {
@@ -131,44 +104,27 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
       }
     }
     state.snapshots = validSnaps;
-    state.extra = activeDesign.initialExtraState
-      ? activeDesign.initialExtraState()
-      : {};
-    state.history = createHistoryState();
     state.status = '';
     state.statusError = false;
-    hydrated.value = true;
   });
 
-  const applyChanges = $((changes: ParamRecord, historyTag?: string) => {
+  const dispatch = $((action: EditorAction, message = '') => {
     const activeDesign = getDesign(designId);
-    if (!activeDesign) return;
-
-    const next = cloneState(state.values);
-    const nextExtra = cloneState(state.extra);
-    let lastChangedKey = '';
-
-    for (const [key, value] of Object.entries(changes)) {
-      next[key] = typeof value === 'number' ? roundNumber(value) : value;
-      lastChangedKey = key;
+    if (!activeDesign) return false;
+    try {
+      const changed = applyAction(state, activeDesign, action);
+      if (changed || state.statusError) {
+        state.status = changed ? message : '';
+        state.statusError = false;
+      }
+      return true;
+    } catch (err) {
+      state.status = err instanceof Error ? err.message : 'Invalid settings.';
+      state.statusError = true;
+      // Refresh imperative widgets that may have drawn a speculative drag.
+      state.values = cloneState(state.values);
+      return false;
     }
-
-    if (activeDesign.fit && lastChangedKey) {
-      activeDesign.fit(next, lastChangedKey, nextExtra);
-    }
-
-    if (entriesEqual(next, state.values) && entriesEqual(nextExtra, state.extra)) {
-      return;
-    }
-
-    pushHistoryEntry(
-      state.history,
-      { values: state.values, extra: state.extra },
-      historyTag
-    );
-    state.values = next;
-    state.extra = nextExtra;
-    saveDesignValues(designId, next);
   });
 
   const handleHoverHelp = $((key: string, active = true) => {
@@ -179,75 +135,23 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
     }
   });
 
-  const handleChangeParam = $((key: string, value: unknown, historyTag?: string) => {
-    applyChanges({ [key]: value }, historyTag);
-  });
+  const handleChangeParam = $((
+    key: string, value: unknown, tag?: HistoryTag, extra?: ParamRecord
+  ) => dispatch({ type: 'edit', key, value, tag, extra }));
 
-  const handleUpdateExtra = $((nextExtra: ParamRecord) => {
-    state.extra = cloneState(nextExtra);
-  });
-
-  const handleUndo = $(() => {
-    const entry = popUndo(state.history, {
-      values: state.values,
-      extra: state.extra,
-    });
-    if (!entry) return;
-    state.values = entry.values;
-    state.extra = entry.extra;
-    saveDesignValues(designId, entry.values);
-    state.status = 'Undid change.';
-    state.statusError = false;
-  });
-
-  const handleRedo = $(() => {
-    const entry = popRedo(state.history, {
-      values: state.values,
-      extra: state.extra,
-    });
-    if (!entry) return;
-    state.values = entry.values;
-    state.extra = entry.extra;
-    saveDesignValues(designId, entry.values);
-    state.status = 'Redid change.';
-    state.statusError = false;
-  });
+  const handleUndo = $(() => dispatch({ type: 'undo' }, 'Undid change.'));
+  const handleRedo = $(() => dispatch({ type: 'redo' }, 'Redid change.'));
 
   const handleRandomize = $(() => {
-    const activeDesign = getDesign(designId);
-    if (!activeDesign?.randomize) return;
-    const next = activeDesign.randomize();
-    const defaultExtra = activeDesign.initialExtraState
-      ? activeDesign.initialExtraState()
-      : {};
-    pushHistoryEntry(state.history, {
-      values: state.values,
-      extra: state.extra,
-    });
-    state.values = next;
-    state.extra = defaultExtra;
-    saveDesignValues(designId, next);
-    state.status = 'Parameters randomized.';
-    state.statusError = false;
+    const randomize = getDesign(designId)?.randomize;
+    if (randomize) dispatch({ type: 'replace', values: randomize() }, 'Parameters randomized.');
   });
 
   const handleReset = $(() => {
     const activeDesign = getDesign(designId);
-    if (!activeDesign) return;
-    const defaults = getDefaults(activeDesign);
-    const defaultExtra = activeDesign.initialExtraState
-      ? activeDesign.initialExtraState()
-      : {};
-    if (entriesEqual(defaults, state.values)) return;
-    pushHistoryEntry(state.history, {
-      values: state.values,
-      extra: state.extra,
-    });
-    state.values = defaults;
-    state.extra = defaultExtra;
-    saveDesignValues(designId, defaults);
-    state.status = 'Reset to defaults.';
-    state.statusError = false;
+    if (activeDesign) {
+      dispatch({ type: 'replace', values: getDefaults(activeDesign) }, 'Reset to defaults.');
+    }
   });
 
   // Keyboard shortcuts for undo/redo
@@ -290,16 +194,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
   const handleLoadSnapshot = $((id: string) => {
     const index = state.snapshots.findIndex((s) => s.id === id);
     if (index === -1) return;
-    const snap = state.snapshots[index];
-    if (entriesEqual(snap.values, state.values)) return;
-    pushHistoryEntry(state.history, {
-      values: state.values,
-      extra: state.extra,
-    });
-    state.values = cloneState(snap.values);
-    saveDesignValues(designId, state.values);
-    state.status = `Loaded snapshot ${index + 1}.`;
-    state.statusError = false;
+    dispatch({ type: 'replace', values: state.snapshots[index].values }, `Loaded snapshot ${index + 1}.`);
   });
 
   const handleRemoveSnapshot = $((id: string) => {
@@ -308,10 +203,20 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
     saveSnapshots(designId, next);
   });
 
+  // Track artwork and pinned values separately. Hover, status and dialog
+  // changes do not invalidate either calculation.
+  const preview = useComputed$(() => buildPreview(getDesign(designId)!, state.values));
+  const thumbnails = useComputed$(() => {
+    const activeDesign = getDesign(designId)!;
+    return state.snapshots.map((snap) => ({
+      id: snap.id,
+      key: JSON.stringify(snap.values),
+      svgMarkup: buildThumbnailSvg(activeDesign, snap.values),
+    }));
+  });
+
   const handleCopySvg = $(async () => {
-    const activeDesign = getDesign(designId);
-    if (!activeDesign) return;
-    const svg = buildExportSvg(activeDesign, state.values);
+    const svg = preview.value.exportSvg;
     try {
       await navigator.clipboard.writeText(svg);
       state.status = 'Copied SVG to clipboard.';
@@ -325,7 +230,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
   const handleDownloadSvg = $(() => {
     const activeDesign = getDesign(designId);
     if (!activeDesign) return;
-    const svg = buildExportSvg(activeDesign, state.values);
+    const svg = preview.value.exportSvg;
     const blob = new Blob([svg], { type: 'image/svg+xml' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -337,50 +242,40 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
     state.statusError = false;
   });
 
-  const handleApplyImport = $((rawText: string): string | null => {
+  const handleApplyImport = $(async (rawText: string): Promise<string | null> => {
     const activeDesign = getDesign(designId);
     if (!activeDesign) return 'Design not found.';
     try {
       const next = importSettingsFromText(activeDesign, rawText);
-      pushHistoryEntry(state.history, {
-        values: state.values,
-        extra: state.extra,
-      });
-      state.values = next;
-      saveDesignValues(designId, next);
-      state.status = 'Applied imported settings.';
-      state.statusError = false;
-      return null;
+      const accepted = await dispatch({ type: 'replace', values: next }, 'Applied imported settings.');
+      return accepted ? null : state.status;
     } catch (err) {
       return err instanceof Error ? err.message : 'Invalid settings.';
     }
   });
 
   const limits = design.limits ? design.limits(state.values, state.extra) : {};
-  const artworkMarkup = buildArtworkInnerMarkup(design, state.values);
-  const guidesMarkup = buildGuidesMarkup(design, state.values);
-  const exportSvg = buildExportSvg(design, state.values);
+  const { artworkMarkup, guidesMarkup, exportSvg } = preview.value;
   const activeParameter = state.activeHelp
     ? getAllParameters(design).find((param) => param.key === state.activeHelp)
     : undefined;
 
-  let highlightMarkup = '';
-  if (design.drawHighlight && state.highlightedPair !== null) {
+  const highlight = useComputed$(() => {
+    const activeDesign = getDesign(designId)!;
     const layer = svgNode('g');
-    design.drawHighlight(layer, state.values, state.highlightedPair);
-    highlightMarkup = serializeChildren(layer);
-  }
-  if (!highlightMarkup && design.drawParameterHighlight && activeParameter) {
-    const layer = svgNode('g');
-    design.drawParameterHighlight(layer, state.values, activeParameter.key);
-    highlightMarkup = serializeChildren(layer);
-  }
+    if (state.highlightTarget !== null) {
+      activeDesign.drawHighlight?.(layer, state.values, state.highlightTarget);
+    }
+    const key = state.activeHelp;
+    if (!layer.children.length && key && getAllParameters(activeDesign).some(p => p.key === key)) {
+      activeDesign.drawParameterHighlight?.(layer, state.values, key);
+    }
+    return serializeChildren(layer);
+  });
 
   const currentKey = JSON.stringify(state.values);
-  const renderedSnapshots: RenderedSnapshot[] = state.snapshots.map((snap) => ({
-    id: snap.id,
-    svgMarkup: buildThumbnailSvg(design, snap.values),
-    isActive: JSON.stringify(snap.values) === currentKey,
+  const renderedSnapshots: RenderedSnapshot[] = thumbnails.value.map(({ id, key, svgMarkup }) => ({
+    id, svgMarkup, isActive: key === currentKey,
   }));
 
   // Compute contextual footer text
@@ -390,8 +285,9 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
     footerText += ` · ${extraCaption}`;
   }
   if (state.activeHelp) {
-    if (STATIC_HELP[state.activeHelp]) {
-      footerText = STATIC_HELP[state.activeHelp];
+    const help = STATIC_HELP[state.activeHelp] ?? design.widgetHelp?.[state.activeHelp];
+    if (help) {
+      footerText = help;
     } else {
       const param = activeParameter;
       if (param) {
@@ -415,7 +311,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
           designId={designId}
           designTitle={design.title}
           artworkMarkup={artworkMarkup}
-          highlightMarkup={highlightMarkup}
+          highlightMarkup={highlight.value}
           guidesMarkup={guidesMarkup}
           shortcutsDisabled={state.dialogOpen}
           onHoverHelp$={handleHoverHelp}
@@ -472,12 +368,10 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
             values={state.values}
             extraState={state.extra}
             limits={limits}
-            highlightedPair={state.highlightedPair}
+            highlightTarget={state.highlightTarget}
             onChangeParam$={handleChangeParam}
-            onBatchChange$={applyChanges}
-            onUpdateExtra$={handleUpdateExtra}
-            onHighlightPair$={(pairIndex) => {
-              state.highlightedPair = pairIndex;
+            onHighlight$={(target) => {
+              state.highlightTarget = target;
             }}
             onHoverHelp$={handleHoverHelp}
           />
@@ -518,7 +412,9 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
         </div>
 
         <div class="panel-footer">
-          <p class="preview-footer">{footerText}</p>
+          <p class={{ 'preview-footer': true, 'is-error': state.statusError }}>
+            {state.statusError ? state.status : footerText}
+          </p>
         </div>
       </section>
 

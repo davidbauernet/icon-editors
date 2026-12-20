@@ -681,6 +681,11 @@
   font-size: 11px;
 }
 
+.preview-footer.is-error {
+  opacity: 1;
+}
+
+.preview-footer.is-error,
 .status.is-error {
   color: var(--error);
 }

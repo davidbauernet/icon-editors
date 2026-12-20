@@ -16,8 +16,6 @@ import { roundNumber } from '~/lib/svg';
 import {
   applyKeyframeChannel,
   currentPetalBearings,
-  keyframeLengthLimits,
-  lockedChannelRange,
   maxProfileKeyframes,
   minKeyframeGap,
   petalCurves,
@@ -33,14 +31,18 @@ import {
   type ProfileKeyframe,
   type FlowerIconParams,
 } from '../geometry';
+import type { HistoryTag } from '~/lib/history';
+import { rangeGestureHandlers, rangeTag } from '~/components/shell/rangeGesture';
+import { channelBounds, dragProfile, syncLocks, timelinePosition } from './profile';
 import { domSvgNode } from './domSvg';
 
 export interface ProfileEditorProps {
   snapBypass: SnapBypassSignal;
   values: FlowerIconParams;
   lockedRatios: Record<string, number[]>;
-  onChangeKeyframes$: QRL<(next: ProfileKeyframe[], tag?: string) => void>;
-  onChangeLocks$: QRL<(nextLocks: Record<string, number[]>) => void>;
+  onChangeKeyframes$: QRL<(
+    next: ProfileKeyframe[], tag?: HistoryTag, locks?: Record<string, number[]>
+  ) => boolean | Promise<boolean>>;
 }
 
 interface ProfileVisualController {
@@ -53,7 +55,7 @@ interface ProfileVisualController {
 }
 
 export const ProfileEditor = component$<ProfileEditorProps>(
-  ({ snapBypass, values, lockedRatios, onChangeKeyframes$, onChangeLocks$ }) => {
+  ({ snapBypass, values, lockedRatios, onChangeKeyframes$ }) => {
     const hostRef = useSignal<HTMLDivElement>();
     const ctrlRef = useSignal<NoSerialize<ProfileVisualController>>();
     const activeIndex = useSignal(0);
@@ -70,16 +72,6 @@ export const ProfileEditor = component$<ProfileEditorProps>(
         : safeIdx === kfs.length - 1
           ? 'Base petals'
           : `Keyframe ${safeIdx + 1}`;
-
-    const syncLocks = $((nextKfs: ProfileKeyframe[]) => {
-      const nextLocks: Record<string, number[]> = {};
-      for (const ch of profileChannels) {
-        if (Object.hasOwn(lockedRatios, ch.key)) {
-          nextLocks[ch.key] = nextKfs.map((kf) => kf[ch.key]);
-        }
-      }
-      onChangeLocks$(nextLocks);
-    });
 
     const insertKeyframeAt = $((targetT?: number) => {
       const currentKfs = values.profileKeyframes;
@@ -100,7 +92,7 @@ export const ProfileEditor = component$<ProfileEditorProps>(
       t = roundNumber(Math.max(minKeyframeGap, Math.min(1 - minKeyframeGap, t)));
       if (currentKfs.some((kf) => Math.abs(kf.t - t!) < minKeyframeGap)) return;
       const sampled = profileAtProgress(values, t);
-      const newKf: Record<string, number> = { t };
+      const newKf: ProfileKeyframe = { ...sampled, t };
       for (const ch of profileChannels) {
         newKf[ch.key] = Math.max(
           ch.min,
@@ -109,12 +101,11 @@ export const ProfileEditor = component$<ProfileEditorProps>(
       }
       const nextKfs = [
         ...currentKfs.map((kf) => ({ ...kf })),
-        newKf as unknown as ProfileKeyframe,
+        newKf,
       ].sort((a, b) => a.t - b.t);
       const insertedIndex = nextKfs.findIndex((kf) => kf.t === t);
       activeIndex.value = Math.max(0, insertedIndex);
-      syncLocks(nextKfs);
-      onChangeKeyframes$(nextKfs);
+      onChangeKeyframes$(nextKfs, undefined, syncLocks(lockedRatios, nextKfs));
     });
 
     const removeActiveKeyframe = $(() => {
@@ -125,8 +116,7 @@ export const ProfileEditor = component$<ProfileEditorProps>(
         .filter((_, i) => i !== idx)
         .map((kf) => ({ ...kf }));
       activeIndex.value = Math.max(0, idx - 1);
-      syncLocks(nextKfs);
-      onChangeKeyframes$(nextKfs);
+      onChangeKeyframes$(nextKfs, undefined, syncLocks(lockedRatios, nextKfs));
     });
 
     const toggleLock = $((channelKey: ProfileChannelDef['key']) => {
@@ -135,23 +125,22 @@ export const ProfileEditor = component$<ProfileEditorProps>(
       const nextLocks = { ...lockedRatios };
       if (Object.hasOwn(nextLocks, channelKey)) {
         delete nextLocks[channelKey];
-        onChangeLocks$(nextLocks);
+        onChangeKeyframes$(currentKfs, undefined, nextLocks);
       } else if (currentKfs.every((kf) => kf[channelKey] > 0)) {
         nextLocks[channelKey] = currentKfs.map((kf) => kf[channelKey]);
-        onChangeLocks$(nextLocks);
+        onChangeKeyframes$(currentKfs, undefined, nextLocks);
       } else {
         const activeVal = currentKfs[idx][channelKey];
         const nextKfs = currentKfs.map((kf) => ({ ...kf, [channelKey]: activeVal }));
         nextLocks[channelKey] = nextKfs.map((kf) => kf[channelKey]);
-        onChangeLocks$(nextLocks);
-        onChangeKeyframes$(nextKfs);
+        onChangeKeyframes$(nextKfs, undefined, nextLocks);
       }
     });
 
     const editChannelByKey = $(
-      (channelKey: ProfileChannelDef['key'], nextValue: number) => {
+      (channelKey: ProfileChannelDef['key'], nextValue: number, tag?: HistoryTag) => {
         const channel = profileChannels.find((c) => c.key === channelKey);
-        if (!channel) return;
+        if (!channel) return false;
         const currentKfs = values.profileKeyframes;
         const idx = Math.max(0, Math.min(currentKfs.length - 1, activeIndex.value));
         const ref = lockedRatios[channelKey];
@@ -164,7 +153,7 @@ export const ProfileEditor = component$<ProfileEditorProps>(
           nextValue,
           validRef
         );
-        onChangeKeyframes$(nextKfs, `profile-${channelKey}`);
+        return onChangeKeyframes$(nextKfs, tag ?? `profile-${idx}-${channelKey}`);
       }
     );
 
@@ -187,8 +176,6 @@ export const ProfileEditor = component$<ProfileEditorProps>(
       const trackStart = 16;
       const trackEnd = 262;
       const trackSpan = trackEnd - trackStart;
-      const snapAngles = [0, 45, 90];
-      const snapThreshold = 2.5;
 
       let latestValues: FlowerIconParams = values;
       let latestLocked: Record<string, number[]> = lockedRatios;
@@ -225,22 +212,6 @@ export const ProfileEditor = component$<ProfileEditorProps>(
             clientX: number;
           }
         | undefined;
-
-      function channelBounds(
-        p: FlowerIconParams,
-        kfIndex: number,
-        channel: ProfileChannelDef
-      ): [number, number] {
-        const ref = latestLocked[channel.key];
-        const validRef =
-          Array.isArray(ref) && ref.length === p.profileKeyframes.length
-            ? ref
-            : undefined;
-        if (channel.key === 'length') {
-          return keyframeLengthLimits(p, kfIndex, validRef);
-        }
-        return lockedChannelRange(channel, kfIndex, validRef);
-      }
 
       function drawTimeline(p: FlowerIconParams, idx: number) {
         const curKfs = p.profileKeyframes;
@@ -293,7 +264,7 @@ export const ProfileEditor = component$<ProfileEditorProps>(
         const widthPx = rect.width || 329;
         const heightPx = rect.height || 240;
         const aspect = widthPx / heightPx;
-        const maxActive = channelBounds(p, idx, profileChannels[0])[1];
+        const maxActive = channelBounds(p, idx, profileChannels[0], latestLocked)[1];
         const maxExisting = Math.max(...p.profileKeyframes.map((kf) => kf.length));
         const tallest = Math.max(maxActive, maxExisting, 72);
         const strokeReach =
@@ -355,7 +326,7 @@ export const ProfileEditor = component$<ProfileEditorProps>(
           })
         );
 
-        const activeMaxLength = channelBounds(p, clampedIdx, profileChannels[0])[1];
+        const activeMaxLength = channelBounds(p, clampedIdx, profileChannels[0], latestLocked)[1];
         limitLine.setAttribute('d', `M ${x} ${-activeMaxLength} h ${width}`);
         ghostsLayer.replaceChildren(
           ...neighborIndices.map((nIdx, i) =>
@@ -473,31 +444,12 @@ export const ProfileEditor = component$<ProfileEditorProps>(
         const curKfs = latestValues.profileKeyframes;
         const idx = timelineDrag.index;
         if (idx <= 0 || idx >= curKfs.length - 1) return;
-        const minT = curKfs[idx - 1].t + minKeyframeGap;
-        const maxT = curKfs[idx + 1].t - minKeyframeGap;
-        let t = Math.max(minT, Math.min(maxT, timelineTFromClientX(clientX)));
-        if (!disableSnap) {
-          const curBearings = currentPetalBearings(latestValues);
-          const curBase = curBearings.at(-1)!;
-          const snapTargets = curBearings.slice(0, -1).map((b) => b / curBase);
-          let best: number | undefined;
-          let bestDist = 0.028;
-          for (const target of snapTargets) {
-            if (target < minT || target > maxT) continue;
-            const dist = Math.abs(t - target);
-            if (dist <= bestDist) {
-              bestDist = dist;
-              best = target;
-            }
-          }
-          if (best !== undefined) t = best;
-        }
-        const nextT = roundNumber(t);
+        const nextT = timelinePosition(latestValues, idx, timelineTFromClientX(clientX), disableSnap);
         if (nextT !== curKfs[idx].t) {
           const nextKfs = curKfs.map((kf, i) =>
             i === idx ? { ...kf, t: nextT } : kf
           );
-          onChangeKeyframes$(nextKfs, `timeline-${idx}`);
+          onChangeKeyframes$(nextKfs, timelineDrag.snap.gesture);
         }
       }
 
@@ -552,80 +504,15 @@ export const ProfileEditor = component$<ProfileEditorProps>(
         const ctm = svg.getScreenCTM();
         if (!ctm) return;
         const pt = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
-        const baseSettings = drag.startSettings;
-        const curKfs = baseSettings.profileKeyframes;
-        const idx = drag.idx;
-        let nextKfs: ProfileKeyframe[];
-        if (drag.grip === 'tip') {
-          const channel = profileChannels[0];
-          const [min, max] = channelBounds(baseSettings, idx, channel);
-          const next = Math.max(min, Math.min(max, snapToStep(channel, -pt.y)));
-          const ref = latestLocked[channel.key];
-          nextKfs = applyKeyframeChannel(
-            curKfs,
-            idx,
-            channel,
-            next,
-            Array.isArray(ref) && ref.length === curKfs.length ? ref : undefined
-          );
-        } else {
-          const isTip = drag.grip === 'tipHandle';
-          const length = curKfs[idx].length;
-          const angleChannel = profileChannels[isTip ? 1 : 3];
-          const lenChannel = profileChannels[isTip ? 2 : 4];
-          const across = Math.max(0, drag.side * pt.x);
-          const along = Math.max(0, isTip ? pt.y + length : -pt.y);
-          let rawAngle =
-            across < 1e-6 && along < 1e-6
-              ? curKfs[idx][angleChannel.key]
-              : (Math.atan2(across, along) * 180) / Math.PI;
-          if (!disableSnap) {
-            const snapped = snapAngles.find(
-              (target) => Math.abs(rawAngle - target) <= snapThreshold
-            );
-            if (snapped !== undefined) rawAngle = snapped;
-          }
-          const [minAngle, maxAngle] = channelBounds(
-            baseSettings,
-            idx,
-            angleChannel
-          );
-          const [minLen, maxLen] = channelBounds(baseSettings, idx, lenChannel);
-          const nextAngle = Math.max(
-            minAngle,
-            Math.min(maxAngle, snapToStep(angleChannel, rawAngle))
-          );
-          const nextLen = Math.max(
-            minLen,
-            Math.min(
-              maxLen,
-              snapToStep(lenChannel, (Math.hypot(across, along) / length) * 100)
-            )
-          );
-          const refA = latestLocked[angleChannel.key];
-          const refL = latestLocked[lenChannel.key];
-          nextKfs = applyKeyframeChannel(
-            curKfs,
-            idx,
-            angleChannel,
-            nextAngle,
-            Array.isArray(refA) && refA.length === curKfs.length ? refA : undefined
-          );
-          nextKfs = applyKeyframeChannel(
-            nextKfs,
-            idx,
-            lenChannel,
-            nextLen,
-            Array.isArray(refL) && refL.length === curKfs.length ? refL : undefined
-          );
-        }
-        drag.nextKfs = nextKfs;
+        drag.nextKfs = dragProfile(
+          drag.startSettings, latestLocked, drag.idx, drag.grip, drag.side, pt, disableSnap
+        );
         if (drag.frame !== undefined) return;
         drag.frame = requestAnimationFrame(() => {
           if (!drag) return;
           drag.frame = undefined;
           if (drag.nextKfs) {
-            onChangeKeyframes$(drag.nextKfs, `profile-drag-${drag.grip}`);
+            onChangeKeyframes$(drag.nextKfs, drag.snap.gesture);
           }
         });
       }
@@ -677,11 +564,11 @@ export const ProfileEditor = component$<ProfileEditorProps>(
       const finishDrag = (event: PointerEvent) => {
         if (!drag || drag.pointerId !== event.pointerId) return;
         drag.snap.end();
-        const { frame, nextKfs } = drag;
+        const { frame, nextKfs, snap } = drag;
         drag = undefined;
         if (frame !== undefined) cancelAnimationFrame(frame);
-        if (event.type === 'pointerup' && nextKfs) {
-          onChangeKeyframes$(nextKfs, 'profile-drag-end');
+        if (event.type === 'pointerup' && frame !== undefined && nextKfs) {
+          onChangeKeyframes$(nextKfs, snap.gesture);
         }
         drawVisual(latestValues, latestIdx);
       };
@@ -811,16 +698,8 @@ export const ProfileEditor = component$<ProfileEditorProps>(
         <div class="profile-controls">
           {profileChannels.map((channel) => {
             const chKey = channel.key;
-            const lockedRef = lockedRatios[chKey];
-            const validRef =
-              Array.isArray(lockedRef) && lockedRef.length === kfs.length
-                ? lockedRef
-                : undefined;
             const isLocked = Object.hasOwn(lockedRatios, chKey);
-            const [min, max] =
-              chKey === 'length'
-                ? keyframeLengthLimits(values, safeIdx, validRef)
-                : lockedChannelRange(channel, safeIdx, validRef);
+            const [min, max] = channelBounds(values, safeIdx, channel, lockedRatios);
             const val = activeKf[chKey];
             const disabled = min === max;
 
@@ -867,11 +746,14 @@ export const ProfileEditor = component$<ProfileEditorProps>(
                         step={channel.step}
                         disabled={disabled}
                         value={val}
-                        onInput$={(_, el) => {
+                        onInput$={async (_, el) => {
                           const n = el.valueAsNumber;
                           if (Number.isFinite(n) && el.validity.valid) {
-                            editChannelByKey(chKey, n);
+                            if (!await editChannelByKey(chKey, n)) el.value = String(val);
                           }
+                        }}
+                        onChange$={(_, el) => {
+                          if (!el.validity.valid || !Number.isFinite(el.valueAsNumber)) el.value = String(val);
                         }}
                       />
                       <span aria-hidden="true">{channel.unit}</span>
@@ -886,9 +768,13 @@ export const ProfileEditor = component$<ProfileEditorProps>(
                   disabled={disabled}
                   aria-label={`${channel.label} slider`}
                   value={val}
-                  onInput$={(_, el) => {
+                  {...rangeGestureHandlers}
+                  onInput$={async (_, el) => {
                     const n = el.valueAsNumber;
-                    if (Number.isFinite(n)) editChannelByKey(chKey, n);
+                    const tag = rangeTag(el, `profile-${safeIdx}-${chKey}`);
+                    if (Number.isFinite(n) && !await editChannelByKey(chKey, n, tag)) {
+                      el.value = String(val);
+                    }
                   }}
                 />
               </div>

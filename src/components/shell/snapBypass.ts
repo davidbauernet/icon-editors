@@ -1,3 +1,4 @@
+import { beginGesture } from '~/lib/history';
 import type { NoSerialize, Signal } from '@qwik.dev/core';
 
 type BypassState = boolean | undefined;
@@ -12,6 +13,7 @@ interface SnapBypassController {
 export type SnapBypassSignal = Signal<NoSerialize<SnapBypassController>>;
 
 export interface SnapBypassDrag {
+  readonly gesture: number;
   readPointer(event: ModifierKeys): boolean;
   end(): void;
 }
@@ -62,6 +64,7 @@ export function startSnapBypassDrag(
   });
 
   return {
+    gesture: beginGesture(),
     readPointer(pointer) {
       bypass = pointer.ctrlKey || pointer.metaKey;
       return bypass;

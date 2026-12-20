@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { flowerIconDesign as flower } from '~/designs/flower-icon';
+import { editedDistribution, snapDragBearing } from '~/designs/flower-icon/controls/angles';
+import { dragProfile, syncLocks, timelinePosition } from '~/designs/flower-icon/controls/profile';
+import { orbit, samplePetalRing } from '~/designs/flower-icon/controls/sweep';
+import { dragPercent, editTransition } from '~/designs/flower-icon/controls/transition';
 import { currentPetalBearings } from '~/designs/flower-icon/geometry';
 import { getDefaults, restoreSavedSettings, validateSettings } from '~/lib/io';
 import { buildExportSvg } from '~/lib/svg';
@@ -53,5 +57,43 @@ describe('Flower settings', () => {
       expect(() => validateSettings(flower, { ...defaults, profileTransition: { points } }))
         .toThrow(/transition/i);
     }
+  });
+});
+
+describe('Flower controls', () => {
+  it('respects selection, minimum separation and angle snap targets', () => {
+    const bearings = [55, 110];
+    expect(snapDragBearing(5, bearings, 0, 71)).toBe(72);
+    expect(editedDistribution(5, bearings, 0, 150).bearings).toEqual([109.9, 110]);
+    const grouped = editedDistribution(5, bearings, 1, 90, new Set([0, 1]));
+    expect(grouped.bearings).toEqual([45, 90]);
+    expect(bearings).toEqual([55, 110]);
+  });
+
+  it('snaps handle angles unless bypassed and preserves timeline limits', () => {
+    const point = { x: 30, y: -32 };
+    expect(dragProfile(defaults, {}, 0, 'baseHandle', 1, point, false)[0].baseAngle).toBe(45);
+    expect(dragProfile(defaults, {}, 0, 'baseHandle', 1, point, true)[0].baseAngle).toBe(43);
+    const profileKeyframes = [top, { ...top, t: 0.4 }, base];
+    const p = { ...defaults, profileKeyframes };
+    expect(timelinePosition(p, 1, 0.52, false)).toBe(0.5);
+    expect(timelinePosition(p, 1, 0.52, true)).toBe(0.52);
+    expect(timelinePosition(p, 1, 1, true)).toBe(0.98);
+    expect(syncLocks({ length: [69.4, 46.9] }, profileKeyframes)).toEqual({ length: [69.4, 69.4, 46.9] });
+  });
+
+  it('keeps closely spaced transition points distinct and allows bypassing snaps', () => {
+    expect(dragPercent(48, 0.3, false)).toBe(50);
+    expect(dragPercent(48, 0.3, true)).toBe(48);
+    const profileTransition = editTransition([0.05 / 179, 0.15 / 179, 0.25 / 179], [99, 96, 95], 1, 48);
+    const p = validateSettings(flower, { ...defaults, profileTransition });
+    expect(p.profileTransition.points).toEqual([[0.000279, 99], [0.000838, 48], [0.001397, 95]]);
+  });
+
+  it('limits orbit pitch and samples a finite 3D petal ring', () => {
+    expect(orbit(0, 0, 10, 200)).toEqual({ yaw: 0.12, pitch: 1.45 });
+    const ring = samplePetalRing(defaults, 55, 110, 10, 12);
+    expect(ring).toHaveLength(24);
+    expect(ring.flat().every(Number.isFinite)).toBe(true);
   });
 });

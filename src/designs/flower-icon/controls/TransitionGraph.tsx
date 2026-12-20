@@ -17,17 +17,18 @@ import {
   isAxialEven,
   sampleTransitionCurve,
   transitionPchipCurve,
-  type Point2D,
   type ProfileTransition,
   type FlowerIconParams,
 } from '../geometry';
+import type { HistoryTag } from '~/lib/history';
+import { dragPercent, editTransition } from './transition';
 import { domSvgNode } from './domSvg';
 
 export interface TransitionGraphProps {
   snapBypass: SnapBypassSignal;
   values: FlowerIconParams;
   highlightedPair: number | null;
-  onChange$: QRL<(next: ProfileTransition, tag?: string) => void>;
+  onChange$: QRL<(next: ProfileTransition, tag?: HistoryTag) => void>;
   onHighlightPair$: QRL<(pairIndex: number | null) => void>;
 }
 
@@ -103,7 +104,6 @@ export const TransitionGraph = component$<TransitionGraphProps>(
       const plotX = (x: number) => roundNumber(x * plotWidth);
       const plotY = (topPercent: number) =>
         roundNumber(((100 - topPercent) * plotHeight) / 100);
-      const snapThreshold = 2.5;
 
       let latestValues: FlowerIconParams = values;
       let latestHighlight: number | null = highlightedPair;
@@ -212,12 +212,8 @@ export const TransitionGraph = component$<TransitionGraphProps>(
       }
 
       function commitBlend(index: number, nextTopPercent: number) {
-        const clamped = Math.max(0, Math.min(100, Math.round(nextTopPercent)));
-        const points: Point2D[] = displayedPositions.map((pos, i) => [
-          roundNumber(pos),
-          i === index ? clamped : roundNumber(displayedTopPercents[i]),
-        ]);
-        onChange$({ points }, `transition-${index}`);
+        const next = editTransition(displayedPositions, displayedTopPercents, index, nextTopPercent);
+        onChange$(next, `transition-${index}`);
       }
 
       function applyDrag(clientY: number, disableSnap: boolean) {
@@ -225,31 +221,10 @@ export const TransitionGraph = component$<TransitionGraphProps>(
         const ctm = plot.getScreenCTM();
         if (!ctm) return;
         const pt = new DOMPoint(0, clientY).matrixTransform(ctm.inverse());
-        let topPercent = Math.max(
-          0,
-          Math.min(100, 100 - (pt.y / plotHeight) * 100)
-        );
-        if (!disableSnap) {
-          const linear = 100 * (1 - drag.positions[drag.index]);
-          const targets = [0, 50, 100, linear];
-          let best: number | undefined;
-          let bestDist = snapThreshold;
-          for (const target of targets) {
-            const dist = Math.abs(topPercent - target);
-            if (dist <= bestDist) {
-              bestDist = dist;
-              best = target;
-            }
-          }
-          if (best !== undefined) topPercent = best;
-        }
-        const next = Math.max(0, Math.min(100, Math.round(topPercent)));
-        const points: Point2D[] = drag.positions.map((pos, i) => [
-          roundNumber(pos),
-          i === drag!.index ? next : roundNumber(drag!.topPercents[i]),
-        ]);
-        if (next !== Math.round(displayedTopPercents[drag.index])) {
-          onChange$({ points }, `transition-${drag.index}`);
+        const { positions, topPercents, index, snap } = drag;
+        const next = dragPercent(100 - (pt.y / plotHeight) * 100, positions[index], disableSnap);
+        if (next !== Math.round(displayedTopPercents[index])) {
+          onChange$(editTransition(positions, topPercents, index, next), snap.gesture);
         }
       }
 
@@ -277,6 +252,8 @@ export const TransitionGraph = component$<TransitionGraphProps>(
         ) {
           return;
         }
+        // This handler prevents the default focus change, so finish numeric entry first.
+        valueInput.blur();
         const index = Number(target.dataset.transitionIndex);
         pairSelect.selectedIndex = index;
         onHighlightPair$(index);
@@ -327,9 +304,10 @@ export const TransitionGraph = component$<TransitionGraphProps>(
       const commitInput = () => {
         if (displayedPositions.length === 0) return;
         if (!Number.isFinite(valueInput.valueAsNumber)) {
-          show(latestValues);
+          valueInput.value = String(Math.round(displayedTopPercents[pairSelect.selectedIndex]));
           return;
         }
+        valueInput.value = String(Math.max(0, Math.min(100, Math.round(valueInput.valueAsNumber))));
         commitBlend(pairSelect.selectedIndex, valueInput.valueAsNumber);
       };
       valueInput.addEventListener('change', commitInput);
