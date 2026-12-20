@@ -21,7 +21,9 @@ const halfCanvas = 60;
 const tolerance = 1e-8;
 const ranges: Record<string, [number, number]> = {
   lineWeight: [1, 12],
-  roofRise: [8, 72],
+  // Rounding lowers the peak by at most half the rise. Search up to twice
+  // the canvas height so the painted roof sets the actual upper limit.
+  roofRise: [8, 4 * halfCanvas],
   apexCurveOffset: [0, 2 * halfCanvas],
   eaveJoinRadius: [0, halfCanvas],
   eaveTipRadius: [1, 12],
@@ -575,7 +577,7 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
           'Roof rise',
           42,
           'Sets the rise of the roof slopes from the eave centers.',
-          'The peak must fit inside the canvas, and the eaves must stay above the base.'
+          'The roof stroke must fit inside the grid, and the eaves must stay above the base. A larger apex curve offset can allow more rise.'
         ),
         distance(
           'apexCurveOffset',

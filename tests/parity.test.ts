@@ -275,6 +275,25 @@ describe('editor-specific geometry and edge cases', () => {
     expect(() => validateSettings(homeIconDesign, { ...settings, apexCurveOffset: 23.9 })).toThrow();
   });
 
+  it('home-icon: limits roof rise by the painted apex as the curve offset changes', () => {
+    const defaults = getDefaults(homeIconDesign) as HomeIconParams;
+    const sharp = { ...defaults, apexCurveOffset: 0 };
+    expect(homeIconDesign.limits!(sharp).roofRise[1]).toBe(63);
+
+    const rounded = { ...defaults, apexCurveOffset: 24 };
+    const maxRise = homeIconDesign.limits!(rounded).roofRise[1];
+    expect(maxRise).toBe(74.1);
+    const atLimit = validateSettings(homeIconDesign, { ...rounded, roofRise: maxRise });
+    const artwork = buildArtworkInnerMarkup(homeIconDesign, atLimit);
+    const apex = artwork.match(/L -[\d.]+ (-[\d.]+) Q 0 (-[\d.]+)/);
+    expect(apex).not.toBeNull();
+    const [, endpointY, controlY] = apex!;
+    expect(Number(controlY)).toBeLessThan(-60);
+    expect((Number(endpointY) + Number(controlY) - rounded.lineWeight) / 2)
+      .toBeGreaterThanOrEqual(-60);
+    expect(() => validateSettings(homeIconDesign, { ...rounded, roofRise: 74.2 })).toThrow();
+  });
+
   it('home-icon: keeps roof rise adjustable within the range that fits a tall, narrow outline', () => {
     const settings = validateSettings(homeIconDesign, {
       ...getDefaults(homeIconDesign),
