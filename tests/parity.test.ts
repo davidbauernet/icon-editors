@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getDesign, listDesigns } from '~/designs';
 import { roundedShapeTemplate } from '~/designs/_template';
 import { accountIconDesign } from '~/designs/account-icon';
-import { bagIconDesign } from '~/designs/bag-icon';
+import { bagIconDesign, type BagIconParams } from '~/designs/bag-icon';
 import { flowerIconDesign } from '~/designs/flower-icon';
 import { homeIconDesign, type HomeIconParams } from '~/designs/home-icon';
 import { computeBounds, getAllParameters, getDefaults, importSettingsFromText, validateSettings } from '~/lib/io';
@@ -379,6 +379,21 @@ describe('editor-specific geometry and edge cases', () => {
 
     const extra = bagIconDesign.getSectionExtra?.('handle-construction', next as any);
     expect(extra?.measurements).toHaveLength(2);
+  });
+
+  it.each([84, 96])('bag-icon: keeps curve and handle limits independent at %s°', (sideAngle) => {
+    const defaults = getDefaults(bagIconDesign) as BagIconParams;
+    const sharp = { ...defaults, sideAngle };
+    const rounded = { ...sharp, topCurveOffset: 48 };
+    const limits = bagIconDesign.limits!;
+
+    expect(limits(sharp).topCurveOffset).toEqual(
+      limits({ ...sharp, handleRadius: 0 }).topCurveOffset
+    );
+    expect(limits(rounded).handleRadius).toEqual(limits(sharp).handleRadius);
+
+    const svg = buildExportSvg(bagIconDesign, rounded);
+    expect(importSettingsFromText(bagIconDesign, svg)).toEqual(rounded);
   });
 
   it('flower-icon: supports outerEdge silhouette tracing, axial petals, and randomize', () => {
