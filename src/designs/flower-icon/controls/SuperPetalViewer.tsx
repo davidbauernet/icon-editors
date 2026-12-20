@@ -7,8 +7,8 @@ import {
   type QRL,
 } from '@qwik.dev/core';
 import {
-  currentPetalBearings,
-  isAxialEven,
+  bearingAtProgress,
+  petalTransitionLayout,
   type FlowerIconParams,
 } from '../geometry';
 import { orbit, pointOnSweep, samplePetalRing } from './sweep';
@@ -56,7 +56,6 @@ export const SuperPetalViewer = component$<SuperPetalViewerProps>(
         pts: Array<[number, number, number]>;
         avgZ: number;
         isEndpoint: boolean;
-        isGhostTop: boolean;
         pairIndex: number;
       }> = [];
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -101,8 +100,8 @@ export const SuperPetalViewer = component$<SuperPetalViewerProps>(
         const axisColor =
           style.getPropertyValue('--guide-axis').trim() || '#828282';
 
-        const bearings = currentPetalBearings(p);
-        const baseBearing = bearings.at(-1)!;
+        const layout = petalTransitionLayout(p);
+        const { bearings, topBearing, baseBearing, positions, topPairIndex } = layout;
         const sweepRadius =
           Math.max(...p.profileKeyframes.map((kf) => kf.length)) / 4;
         const angleSteps = 28;
@@ -110,10 +109,10 @@ export const SuperPetalViewer = component$<SuperPetalViewerProps>(
         const uCount = halfSamples * 2;
         const sweepBearings = Array.from(
           { length: angleSteps + 1 },
-          (_, i) => (i / angleSteps) * baseBearing
+          (_, i) => bearingAtProgress(layout, i / angleSteps)
         );
-        const rings = sweepBearings.map((bearing) =>
-          samplePetalRing(p, bearing, baseBearing, sweepRadius, halfSamples)
+        const rings = sweepBearings.map((bearing, i) =>
+          samplePetalRing(p, bearing, i / angleSteps, sweepRadius, halfSamples)
         );
 
         let maxRadius = sweepRadius;
@@ -298,8 +297,8 @@ export const SuperPetalViewer = component$<SuperPetalViewerProps>(
         for (const kf of p.profileKeyframes.slice(1, -1)) {
           const pts = samplePetalRing(
             p,
-            kf.t * baseBearing,
-            baseBearing,
+            bearingAtProgress(layout, kf.t),
+            kf.t,
             sweepRadius,
             18
           ).map(project);
@@ -318,28 +317,25 @@ export const SuperPetalViewer = component$<SuperPetalViewerProps>(
           ctx.restore();
         }
 
-        const sliceAngles = [0, ...bearings];
-        const slices = sliceAngles
+        const slices = bearings
           .map((bearing, idx) => {
             const pts = samplePetalRing(
               p,
               bearing,
-              baseBearing,
+              positions[idx],
               sweepRadius,
               18
             ).map(project);
             const avgZ =
               pts.reduce((sum, pt) => sum + pt[2], 0) / pts.length;
-            const isEndpoint = idx === 0 || idx === sliceAngles.length - 1;
-            const isGhostTop =
-              p.numPetals % 2 === 0 && !isAxialEven(p) && idx === 0;
-            return { pts, avgZ, isEndpoint, isGhostTop, pairIndex: idx - 1 };
+            const isEndpoint = idx === 0 || idx === bearings.length - 1;
+            return { pts, avgZ, isEndpoint, pairIndex: idx + topPairIndex };
           })
           .sort((s1, s2) => s1.avgZ - s2.avgZ);
         lastSlices = slices;
 
-        for (const { pts, isEndpoint, isGhostTop, pairIndex } of slices) {
-          const isHighlighted = !isGhostTop && pairIndex === lastHighlight;
+        for (const { pts, isEndpoint, pairIndex } of slices) {
+          const isHighlighted = pairIndex === lastHighlight;
           ctx.save();
           ctx.beginPath();
           pts.forEach(([sx, sy], i) => {
@@ -354,10 +350,6 @@ export const SuperPetalViewer = component$<SuperPetalViewerProps>(
             ctx.fill();
             ctx.strokeStyle = accent;
             ctx.lineWidth = 3;
-          } else if (isGhostTop) {
-            ctx.setLineDash([3, 3]);
-            ctx.strokeStyle = caption;
-            ctx.lineWidth = 1.15;
           } else if (isEndpoint) {
             ctx.strokeStyle = ink;
             ctx.lineWidth = 1.75;
@@ -369,14 +361,14 @@ export const SuperPetalViewer = component$<SuperPetalViewerProps>(
           ctx.restore();
         }
 
-        const [startX, startY] = project(pointOnSweep(0, sweepRadius));
+        const [startX, startY] = project(pointOnSweep(topBearing, sweepRadius));
         const [endX, endY] = project(pointOnSweep(baseBearing, sweepRadius));
         const labelSide = startX <= endX ? 1 : -1;
         ctx.font = '10px ui-monospace, Consolas, monospace';
         ctx.fillStyle = caption;
         ctx.textBaseline = 'middle';
         ctx.textAlign = labelSide > 0 ? 'right' : 'left';
-        ctx.fillText('0°', startX - labelSide * 6, startY - 6);
+        ctx.fillText(`${Number(topBearing.toFixed(2))}°`, startX - labelSide * 6, startY - 6);
         ctx.textAlign = labelSide > 0 ? 'left' : 'right';
         ctx.fillText(
           `${Number(baseBearing.toFixed(2))}°`,
@@ -410,7 +402,6 @@ export const SuperPetalViewer = component$<SuperPetalViewerProps>(
         let bestDist = 9;
         for (let i = lastSlices.length - 1; i >= 0; i--) {
           const slice = lastSlices[i];
-          if (slice.isGhostTop) continue;
           for (const [sx, sy] of slice.pts) {
             const d = Math.hypot(mx - sx, my - sy);
             if (d < bestDist) {

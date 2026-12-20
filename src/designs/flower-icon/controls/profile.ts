@@ -1,6 +1,6 @@
 import { roundNumber } from '~/lib/svg';
 import {
-  applyKeyframeChannel, currentPetalBearings, keyframeLengthLimits,
+  applyKeyframeChannel, petalTransitionLayout, keyframeLengthLimits,
   lockedChannelRange, minKeyframeGap, profileChannels, snapToStep,
   type FlowerIconParams, type ProfileChannelDef, type ProfileKeyframe,
 } from '../geometry';
@@ -35,9 +35,7 @@ export function timelinePosition(
   const maxT = curKfs[idx + 1].t - minKeyframeGap;
   let t = Math.max(minT, Math.min(maxT, position));
   if (!disableSnap) {
-    const curBearings = currentPetalBearings(p);
-    const curBase = curBearings.at(-1)!;
-    const snapTargets = curBearings.slice(0, -1).map((b) => b / curBase);
+    const snapTargets = petalTransitionLayout(p).positions.slice(1, -1);
     let best: number | undefined;
     let bestDist = 0.028;
     for (const target of snapTargets) {

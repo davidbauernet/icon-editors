@@ -38,6 +38,8 @@ describe('editor session', () => {
     const [top, base] = getDefaults(flower).profileKeyframes;
     const frames = [{ ...top, length: topLength }, { ...base, length: baseLength }];
     session.edit('numPetals', 4);
+    // Keep the full-length Top pair inside the canvas before switching to Axial.
+    session.edit('angleDistribution', { count: 4, bearings: [20, 60] });
     session.edit('profileKeyframes', frames);
     expect(session.state.values.profileKeyframes).toEqual(frames);
     session.apply({

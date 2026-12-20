@@ -125,6 +125,11 @@ describe('parameter highlights', () => {
     const axial = { ...values, numPetals: 6, evenAlignment: 'axial' };
     const axialPetals = paths(buildArtworkInnerMarkup(design, axial));
     expect(paths(highlight(design, axial, 'angleDistribution'))).toEqual(axialPetals.slice(1, -1));
+    expect(paths(highlight(design, axial, 'profileTransition'))).toEqual(axialPetals.slice(1, -1));
+    const split = { ...values, numPetals: 6 };
+    const splitPetals = paths(buildArtworkInnerMarkup(design, split));
+    expect(paths(highlight(design, split, 'profileTransition'))).toEqual(splitPetals.slice(2, -2));
+    expect(highlight(design, { ...split, numPetals: 4 }, 'profileTransition')).toBe('');
     const outerEdge: FlowerIconParams = { ...values, appearance: 'outerEdge' };
     expect(paths(highlight(design, outerEdge, 'lineWeight'))).toEqual(paths(buildArtworkInnerMarkup(design, outerEdge)));
   });

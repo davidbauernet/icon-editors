@@ -4,8 +4,11 @@ import { editedDistribution, snapDragBearing } from '~/designs/flower-icon/contr
 import { dragProfile, syncLocks, timelinePosition } from '~/designs/flower-icon/controls/profile';
 import { orbit, samplePetalRing } from '~/designs/flower-icon/controls/sweep';
 import { dragPercent, editTransition } from '~/designs/flower-icon/controls/transition';
-import { currentPetalBearings, placedPetals, svgPoint, type FlowerIconParams } from '~/designs/flower-icon/geometry';
-import { getDefaults, restoreSavedSettings, validateSettings } from '~/lib/io';
+import {
+  bearingAtProgress, currentPetalBearings, fanFits, petalTransitionLayout, placedPetals,
+  svgPoint, unplacedPetals, type FlowerIconParams,
+} from '~/designs/flower-icon/geometry';
+import { getDefaults, importSettingsFromText, restoreSavedSettings, validateSettings } from '~/lib/io';
 import { buildExportSvg, buildPreview } from '~/lib/svg';
 
 const defaults = getDefaults(flower);
@@ -58,6 +61,59 @@ describe('Flower settings', () => {
       expect(() => validateSettings(flower, { ...defaults, profileTransition: { points } }))
         .toThrow(/transition/i);
     }
+  });
+});
+
+describe('Flower profile transitions', () => {
+  const split: FlowerIconParams = {
+    ...defaults, numPetals: 6, evenAlignment: 'split',
+    angleDistribution: { count: 6, bearings: [30, 60, 150] },
+    profileKeyframes: [{ ...top, length: 48 }, { ...base, length: 32 }],
+  };
+
+  it.each(['split', 'axial'] as const)('anchors both profiles at every count with %s selected', (evenAlignment) => {
+    for (let numPetals = 3; numPetals <= 10; numPetals++) {
+      const p: FlowerIconParams = {
+        ...split, numPetals, evenAlignment, profileTransition: { points: [[0.2, 0], [0.6, 100]] },
+      };
+      const { positions, topPairIndex } = petalTransitionLayout(p);
+      const pairedTop = numPetals % 2 === 0 && evenAlignment === 'split';
+      expect(topPairIndex).toBe(pairedTop ? 0 : -1);
+      expect(positions.slice(1, -1)).toHaveLength(Math.floor(numPetals / 2) - (pairedTop ? 2 : 1));
+      const petals = unplacedPetals(p);
+      expect(Math.hypot(...petals[0][0][3])).toBeCloseTo(48);
+      expect(Math.hypot(...petals.at(-1)![0][3])).toBeCloseTo(32);
+    }
+  });
+
+  it('uses angular distance from the top pair for linear blends, edits and timeline snaps', () => {
+    const layout = petalTransitionLayout(split);
+    expect(layout.positions).toEqual([0, 0.25, 1]);
+    expect(bearingAtProgress(layout, 0.5)).toBe(90);
+    const original = unplacedPetals(split);
+    expect(Math.hypot(...original[1][0][3])).toBeCloseTo(44);
+    const p = { ...split, profileTransition: editTransition([0.25], [75], 0, 25) };
+    const edited = unplacedPetals(p);
+    expect(edited[0]).toEqual(original[0]);
+    expect(edited[2]).toEqual(original[2]);
+    expect(Math.hypot(...edited[1][0][3])).toBeCloseTo(36);
+    expect(importSettingsFromText(flower, buildExportSvg(flower, p))).toEqual(p);
+    const [first, last] = split.profileKeyframes;
+    const frames = [first, { ...first, t: 0.5 }, last];
+    expect(timelinePosition({ ...split, profileKeyframes: frames }, 1, 0.27, false)).toBe(0.25);
+  });
+
+  it('refits a saved Split flower that previously relied on a shorter blended top pair', () => {
+    const saved = {
+      ...defaults, numPetals: 4, angleDistribution: { count: 4, bearings: [40, 120] },
+      profileKeyframes: [{ ...top, length: 100 }, { ...base, length: 25 }],
+    };
+    expect(() => validateSettings(flower, saved)).toThrow(/canvas/);
+    const restored = validateSettings(flower, restoreSavedSettings(flower, saved));
+    expect(fanFits(restored)).toBe(true);
+    expect(restored.angleDistribution).toEqual(saved.angleDistribution);
+    expect(restored.profileKeyframes[0].length).toBeLessThan(100);
+    expect(saved.profileKeyframes[0].length).toBe(100);
   });
 });
 
@@ -130,7 +186,7 @@ describe('Flower controls', () => {
 
   it('limits orbit pitch and samples a finite 3D petal ring', () => {
     expect(orbit(0, 0, 10, 200)).toEqual({ yaw: 0.12, pitch: 1.45 });
-    const ring = samplePetalRing(defaults, 55, 110, 10, 12);
+    const ring = samplePetalRing(defaults, 55, 0.5, 10, 12);
     expect(ring).toHaveLength(24);
     expect(ring.flat().every(Number.isFinite)).toBe(true);
   });

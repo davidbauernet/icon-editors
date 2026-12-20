@@ -13,8 +13,8 @@ import {
 } from '~/components/shell/snapBypass';
 import { roundNumber } from '~/lib/svg';
 import {
-  currentPetalBearings,
-  isAxialEven,
+  bearingAtProgress,
+  petalTransitionLayout,
   sampleTransitionCurve,
   transitionPchipCurve,
   type ProfileTransition,
@@ -36,10 +36,10 @@ function drawTransitionTicks(
   ticks: SVGGElement,
   plotWidth: number,
   plotHeight: number,
-  baseBearing: number
+  layout: ReturnType<typeof petalTransitionLayout>
 ) {
   const formatDeg = (deg: number) =>
-    `${Number(deg.toFixed(baseBearing < 1 ? 2 : 1))}°`;
+    `${Number(deg.toFixed(2))}°`;
   const yLabels: Record<number, string> = { 100: 'Top', 50: '50%', 0: 'Base' };
   const nodes: SVGElement[] = [];
   for (let step = 0; step <= 4; step++) {
@@ -60,7 +60,7 @@ function drawTransitionTicks(
         y: plotHeight + 16,
         'text-anchor': 'middle',
       });
-      angleLabel.textContent = formatDeg((step / 4) * baseBearing);
+      angleLabel.textContent = formatDeg(bearingAtProgress(layout, step / 4));
       const profileLabel = domSvgNode('text', {
         x: -9,
         y: y + 3,
@@ -122,11 +122,9 @@ export const TransitionGraph = component$<TransitionGraphProps>(
         | undefined;
 
       function show(p: FlowerIconParams) {
-        const count = p.numPetals;
-        const bearings = currentPetalBearings(p);
-        const baseBearing = bearings.at(-1)!;
-        const intermediate = bearings.slice(0, -1);
-        const positions = intermediate.map((bearing) => bearing / baseBearing);
+        const layout = petalTransitionLayout(p);
+        const positions = layout.positions.slice(1, -1);
+        const firstPair = layout.topPairIndex + 1;
         const pchip = transitionPchipCurve(p.profileTransition);
         const topPercents = positions.map((pos) =>
           sampleTransitionCurve(pchip, pos)
@@ -134,7 +132,7 @@ export const TransitionGraph = component$<TransitionGraphProps>(
         displayedPositions = positions;
         displayedTopPercents = topPercents;
 
-        drawTransitionTicks(ticks, plotWidth, plotHeight, baseBearing);
+        drawTransitionTicks(ticks, plotWidth, plotHeight, layout);
         const segments = pchip.map(
           (span) =>
             `C ${span
@@ -152,24 +150,20 @@ export const TransitionGraph = component$<TransitionGraphProps>(
         resetButton.disabled =
           disabled || p.profileTransition.points.length === 0;
 
-        const axial = isAxialEven(p);
-        const countKey = `${count}:${axial}`;
+        const countKey = `${p.numPetals}:${firstPair}`;
         if (displayedCount !== countKey) {
-          const previousIndex = Math.max(0, pairSelect.selectedIndex);
+          const previousPair = Number(pairSelect.value);
           pairSelect.replaceChildren(
             ...(disabled
               ? [new Option('None', '0')]
-              : intermediate.map((_, index) => {
-                  const label =
-                    index === 0 && count % 2 === 0 && !axial
-                      ? 'Top pair'
-                      : `Pair ${index + 1}`;
-                  return new Option(label, String(index));
+              : positions.map((_, index) => {
+                  const pair = firstPair + index;
+                  return new Option(`Pair ${pair + 1}`, String(pair));
                 }))
           );
           pairSelect.selectedIndex = disabled
             ? 0
-            : Math.min(previousIndex, intermediate.length - 1);
+            : Math.max(0, Math.min(previousPair - firstPair, positions.length - 1));
           displayedCount = countKey;
         }
 
@@ -193,14 +187,16 @@ export const TransitionGraph = component$<TransitionGraphProps>(
         const selectedNodes: SVGElement[] = [];
         for (const [index, pos] of positions.entries()) {
           const isSelected = index === selected;
-          const isHighlighted = index === latestHighlight;
+          const pair = firstPair + index;
+          const isHighlighted = pair === latestHighlight;
           const handle = domSvgNode('g', {
             class: `transition-handle${isSelected ? ' is-selected' : ''}${isHighlighted ? ' is-highlighted' : ''}`,
             'data-transition-index': index,
+            'data-pair-index': pair,
             transform: `translate(${plotX(pos)} ${plotY(topPercents[index])})`,
           });
           const label = domSvgNode('text', { y: 3 });
-          label.textContent = String(index + 1);
+          label.textContent = String(pair + 1);
           handle.append(
             domSvgNode('circle', { r: 14, fill: 'transparent' }),
             domSvgNode('circle', { class: 'grip', r: 7 }),
@@ -233,7 +229,7 @@ export const TransitionGraph = component$<TransitionGraphProps>(
         const target = (event.target as Element | null)?.closest(
           '[data-transition-index]'
         ) as HTMLElement | null;
-        onHighlightPair$(target ? Number(target.dataset.transitionIndex) : null);
+        onHighlightPair$(target ? Number(target.dataset.pairIndex) : null);
       });
 
       graph.addEventListener('pointerleave', () => {
@@ -256,7 +252,7 @@ export const TransitionGraph = component$<TransitionGraphProps>(
         valueInput.blur();
         const index = Number(target.dataset.transitionIndex);
         pairSelect.selectedIndex = index;
-        onHighlightPair$(index);
+        onHighlightPair$(Number(target.dataset.pairIndex));
         drag = {
           snap: startSnapBypassDrag(snapBypass.value, event, (bypass) => {
             if (drag) applyDrag(drag.clientY, bypass);
@@ -396,8 +392,8 @@ export const TransitionGraph = component$<TransitionGraphProps>(
           </button>
         </div>
         <p class="hint transition-note" hidden>
-          At three petals, only the top and base profiles are used. Add a fourth
-          petal to adjust the transition.
+          Only the Top and Base profiles are used. Choose four petals with Axial
+          alignment or at least five petals to blend an intermediate pair.
         </p>
       </div>
     );

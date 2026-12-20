@@ -1,4 +1,4 @@
-import { isOnStep } from '~/lib/io';
+import { isOnStep, validateSettings } from '~/lib/io';
 import { roundNumber, svgNode } from '~/lib/svg';
 import type { IconDesign } from '~/lib/types';
 import { cornerJoinOptions, defaultIconColor, defaultLineWeight, styleOptions } from '../appearance';
@@ -21,6 +21,7 @@ import {
   petalPaint,
   petalPath,
   petalSlots,
+  petalTransitionLayout,
   placedPetals,
   profileChannels,
   type AngleDistribution,
@@ -199,9 +200,11 @@ function randomizeFlower(): FlowerIconParams {
         180,
       ]
     : fitBearingsToSpread(numPetals, rawBearings, baseBearing, false);
-  const transitionPoints: Point2D[] = bearings
-    .slice(0, -1)
-    .map((bearing) => [roundNumber(bearing / baseBearing), randStep(5, 95, 1)]);
+  const angleDistribution = { count: numPetals, bearings };
+  const { positions } = petalTransitionLayout({ numPetals, evenAlignment, angleDistribution });
+  const transitionPoints: Point2D[] = positions
+    .slice(1, -1)
+    .map((pos) => [Number(pos.toFixed(6)), randStep(5, 95, 1)]);
 
   const keyframeCount = Math.random() < 0.45 ? 3 : 2;
   const makeRandomKf = (t: number): ProfileKeyframe => ({
@@ -228,7 +231,7 @@ function randomizeFlower(): FlowerIconParams {
     cornerJoin: pick(['round', 'miter', 'bevel']),
     numPetals,
     evenAlignment,
-    angleDistribution: { count: numPetals, bearings },
+    angleDistribution,
     profileKeyframes,
     profileTransition: { points: transitionPoints },
   };
@@ -354,7 +357,7 @@ export const flowerIconDesign: IconDesign<FlowerIconParams, FlowerExtraState> = 
           initial: { points: [] },
           validate: validateProfileTransition,
           constraint:
-            'Drag any petal dot up or down to blend between the Top and Base profiles. Snaps to linear, 0%, 50%, and 100%; hold Ctrl/Cmd to disable snapping.',
+            'The top and bottom petals use the Top and Base profiles. Drag a numbered dot to blend an intermediate pair. Hold Ctrl/Cmd to bypass snapping to linear, 0%, 50%, and 100%.',
         },
       ],
     },
@@ -364,6 +367,11 @@ export const flowerIconDesign: IconDesign<FlowerIconParams, FlowerExtraState> = 
       parameters: [],
     },
   ],
+  migrateSavedSettings(saved) {
+    // An older Split fan may only have fit because its top pair was blended.
+    if (saved.evenAlignment !== 'split' || Number(saved.numPetals) % 2 !== 0) return saved;
+    return validateSettings({ ...flowerIconDesign, validateGeometry: fitPetalLengths }, saved);
+  },
   validateGeometry(p) {
     if (!fanFits(p)) throw new Error('The petals extend beyond the 120 × 120 canvas.');
   },
@@ -419,9 +427,7 @@ export const flowerIconDesign: IconDesign<FlowerIconParams, FlowerExtraState> = 
           .map((petal) => petalPath(petal, p.cornerJoin));
         break;
       case 'profileTransition':
-        // The outermost petals are fixed at the Base profile, as the upright
-        // petal is at the Top profile. Split alignment has no upright petal.
-        paths = petals.slice(hasTop ? 1 : 0, axial ? -1 : -2)
+        paths = petals.slice(hasTop ? 1 : 2, axial ? -1 : -2)
           .map((petal) => petalPath(petal, p.cornerJoin));
         break;
       default:

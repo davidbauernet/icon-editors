@@ -10,13 +10,13 @@ export function pointOnSweep(bearing: number, radius: number): [number, number, 
 export function samplePetalRing(
   p: FlowerIconParams,
   bearing: number,
-  baseBearing: number,
+  progress: number,
   sweepRadius: number,
   halfSamples: number
 ): Array<[number, number, number]> {
   const curves = petalCurves(
     uprightAngle,
-    profileAtProgress(p, bearing / baseBearing)
+    profileAtProgress(p, progress)
   );
   const [, radialY, radialZ] = pointOnSweep(bearing, 1);
   return curves.flatMap((curve) =>

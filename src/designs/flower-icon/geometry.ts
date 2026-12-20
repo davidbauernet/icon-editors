@@ -347,16 +347,24 @@ export function currentPetalBearings({
   return fitBearingsToSpread(numPetals, sampled, base, false);
 }
 
-export function currentPetalAngles(p: FlowerIconParams): number[] {
-  const angles = currentPetalBearings(p).map(
-    (bearing) => uprightAngle - (bearing * Math.PI) / 180
-  );
-  return p.numPetals % 2 || isAxialEven(p) ? [uprightAngle, ...angles] : angles;
+export function petalTransitionLayout(
+  p: Pick<FlowerIconParams, 'numPetals' | 'evenAlignment' | 'angleDistribution'>
+) {
+  const pairs = currentPetalBearings(p);
+  // The angle dial numbers the upright petal -1 and the first pair 0.
+  const topPairIndex = p.numPetals % 2 || isAxialEven(p) ? -1 : 0;
+  const bearings = topPairIndex === -1 ? [0, ...pairs] : pairs;
+  const topBearing = bearings[0];
+  const baseBearing = bearings.at(-1)!;
+  const positions = bearings.map((b) => (b - topBearing) / (baseBearing - topBearing));
+  return { bearings, positions, topBearing, baseBearing, topPairIndex };
 }
 
-export function petalProgress(angles: number[]): number[] {
-  const span = uprightAngle - angles.at(-1)!;
-  return angles.map((angle) => (uprightAngle - angle) / span);
+export function bearingAtProgress(
+  { topBearing, baseBearing }: ReturnType<typeof petalTransitionLayout>,
+  progress: number
+): number {
+  return topBearing + progress * (baseBearing - topBearing);
 }
 
 export function pchipSegments(knots: Point2D[]): CubicCurve[] {
@@ -471,10 +479,9 @@ export function profileAtProgress(
 }
 
 export function unplacedPetals(p: FlowerIconParams): PetalCurves[] {
-  const angles = currentPetalAngles(p);
-  const progresses = petalProgress(angles);
-  return angles.map((angle, index) =>
-    petalCurves(angle, profileAtProgress(p, progresses[index]))
+  const { bearings, positions } = petalTransitionLayout(p);
+  return bearings.map((bearing, index) =>
+    petalCurves(uprightAngle - (bearing * Math.PI) / 180, profileAtProgress(p, positions[index]))
   );
 }
 

@@ -15,7 +15,8 @@ import {
 import { roundNumber } from '~/lib/svg';
 import {
   applyKeyframeChannel,
-  currentPetalBearings,
+  bearingAtProgress,
+  petalTransitionLayout,
   maxProfileKeyframes,
   minKeyframeGap,
   petalCurves,
@@ -63,14 +64,14 @@ export const ProfileEditor = component$<ProfileEditorProps>(
     const kfs = values.profileKeyframes;
     const safeIdx = Math.max(0, Math.min(kfs.length - 1, activeIndex.value));
     const activeKf = kfs[safeIdx];
-    const bearings = currentPetalBearings(values);
-    const baseBearing = bearings.at(-1) ?? 110;
-    const activeDeg = Number((activeKf.t * baseBearing).toFixed(1));
+    const layout = petalTransitionLayout(values);
+    const { topBearing, baseBearing } = layout;
+    const activeDeg = Number(bearingAtProgress(layout, activeKf.t).toFixed(2));
     const kfName =
       safeIdx === 0
-        ? 'Top petal'
+        ? topBearing === 0 ? 'Top petal' : 'Top petals'
         : safeIdx === kfs.length - 1
-          ? 'Base petals'
+          ? baseBearing === 180 ? 'Base petal' : 'Base petals'
           : `Keyframe ${safeIdx + 1}`;
 
     const insertKeyframeAt = $((targetT?: number) => {
@@ -215,9 +216,7 @@ export const ProfileEditor = component$<ProfileEditorProps>(
 
       function drawTimeline(p: FlowerIconParams, idx: number) {
         const curKfs = p.profileKeyframes;
-        const curBearings = currentPetalBearings(p);
-        const curBase = curBearings.at(-1)!;
-        const intermediate = curBearings.slice(0, -1).map((b) => b / curBase);
+        const intermediate = petalTransitionLayout(p).positions.slice(1, -1);
         petalTicksLayer.replaceChildren(
           ...intermediate.map((pos) => {
             const x = roundNumber(trackStart + pos * trackSpan);
@@ -667,7 +666,7 @@ export const ProfileEditor = component$<ProfileEditorProps>(
               y="30"
               text-anchor="start"
             >
-              0°
+              {`${Number(topBearing.toFixed(2))}°`}
             </text>
             <text
               class="kf-end-label kf-end-deg"
@@ -675,7 +674,7 @@ export const ProfileEditor = component$<ProfileEditorProps>(
               y="30"
               text-anchor="end"
             >
-              {`${Number(baseBearing.toFixed(1))}°`}
+              {`${Number(baseBearing.toFixed(2))}°`}
             </text>
             <g class="kf-markers" />
           </svg>
