@@ -2,7 +2,7 @@ import { svgNode } from '~/lib/svg';
 import type { IconDesign, LimitsMap, SectionExtraInfo } from '~/lib/types';
 import { cornerJoinOptions, defaultIconColor, defaultLineWeight, styleOptions } from './appearance';
 
-export interface BagIconParams {
+export type BagIconParams = {
   appearance: 'filled' | 'outlined';
   color: string;
   lineWeight: number;
@@ -15,7 +15,7 @@ export interface BagIconParams {
   handleHeight: number;
   handleExtensionPercent: number;
   lineCap: 'round' | 'square';
-}
+};
 
 const size = 120;
 const half = size / 2;
@@ -607,7 +607,7 @@ export const bagIconDesign: IconDesign<BagIconParams> = {
   ],
   limits: parameterLimits,
   migrateSavedSettings(saved) {
-    if (Object.hasOwn(saved, 'handleHeight') || !Number.isFinite(saved.bagHeight)) {
+    if (Object.hasOwn(saved, 'handleHeight') || typeof saved.bagHeight !== 'number' || !Number.isFinite(saved.bagHeight)) {
       return saved;
     }
     return { ...saved, handleHeight: roundToTenth(size - saved.bagHeight) };

@@ -2,7 +2,7 @@ import { roundNumber, svgNode } from '~/lib/svg';
 import type { IconDesign, LimitsMap, NumberParameter } from '~/lib/types';
 import { cornerJoinOptions, defaultIconColor, defaultLineWeight, styleOptions } from './appearance';
 
-export interface HomeIconParams {
+export type HomeIconParams = {
   appearance: 'filled' | 'outlined';
   color: string;
   lineWeight: number;
@@ -17,7 +17,7 @@ export interface HomeIconParams {
   doorWidth: number;
   doorHeight: number;
   doorCurveOffset: number;
-}
+};
 
 const halfCanvas = 60;
 const tolerance = 1e-8;

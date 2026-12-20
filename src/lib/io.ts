@@ -11,7 +11,7 @@ export function getAllParameters(design: IconDesign): ParameterDef[] {
   return design.sections.flatMap((section) => section.parameters);
 }
 
-export function getDefaults(design: IconDesign): ParamRecord {
+export function getDefaults<T extends ParamRecord>(design: IconDesign<T>): T {
   const defaults: ParamRecord = {};
   for (const param of getAllParameters(design)) {
     defaults[param.key] =
@@ -19,7 +19,7 @@ export function getDefaults(design: IconDesign): ParamRecord {
         ? JSON.parse(JSON.stringify(param.initial))
         : param.initial;
   }
-  return defaults;
+  return defaults as T;
 }
 
 export function computeBounds(
@@ -44,17 +44,14 @@ export function isOnStep(
   return Math.abs(steps - Math.round(steps)) < 1e-6;
 }
 
-export function validateSettings(
-  design: IconDesign,
+export function validateSettings<T extends ParamRecord>(
+  design: IconDesign<T>,
   saved: unknown
-): ParamRecord {
+): T {
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
     throw new Error('Settings must be a JSON object.');
   }
   const input = saved as ParamRecord;
-  if (design.validateCustom) {
-    return design.validateCustom(input);
-  }
 
   const parameters = getAllParameters(design);
   const expectedKeys = parameters.map((p) => p.key);
@@ -105,18 +102,21 @@ export function validateSettings(
     }
   }
 
-  const activeLimits = design.limits ? design.limits(next) : {};
+  const settings = next as T;
+  const activeLimits = design.limits?.(settings) ?? {};
   for (const param of parameters) {
     if (param.type !== 'number') continue;
     const { min, max } = computeBounds(param, activeLimits);
-    if (next[param.key] < min - 1e-6 || next[param.key] > max + 1e-6) {
+    const value = next[param.key] as number;
+    if (value < min - 1e-6 || value > max + 1e-6) {
       throw new Error(
         `${param.label} (${next[param.key]}) is outside the valid range ${min}–${max}.`
       );
     }
   }
 
-  return next;
+  design.validateGeometry?.(settings);
+  return settings;
 }
 
 export function restoreSavedSettings(design: IconDesign, saved: unknown): ParamRecord {

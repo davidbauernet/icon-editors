@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { getDesign, listDesigns } from '~/designs';
 import { roundedShapeTemplate } from '~/designs/_template';
 import { accountIconDesign } from '~/designs/account-icon';
-import { bagIconDesign, type BagIconParams } from '~/designs/bag-icon';
+import { bagIconDesign } from '~/designs/bag-icon';
+import type { FlowerIconParams } from '~/designs/flower-icon/geometry';
 import { flowerIconDesign } from '~/designs/flower-icon';
 import { homeIconDesign, type HomeIconParams } from '~/designs/home-icon';
 import { computeBounds, getAllParameters, getDefaults, importSettingsFromText, restoreSavedSettings, validateSettings } from '~/lib/io';
@@ -66,7 +67,7 @@ describe('appearance controls', () => {
 
     const previousSvg = outlinedSvg.replace('"appearance":"outlined",', '');
     expect(importSettingsFromText(design, previousSvg)).toEqual(outlined);
-    const previousSettings = { ...outlined };
+    const previousSettings: ParamRecord = { ...outlined };
     delete previousSettings.appearance;
     expect(validateSettings(design, previousSettings)).toEqual(outlined);
     expect(() => validateSettings(design, { ...previousSettings, appearance: null })).toThrow(/Style/);
@@ -124,7 +125,7 @@ describe('parameter highlights', () => {
     const axial = { ...values, numPetals: 6, evenAlignment: 'axial' };
     const axialPetals = paths(buildArtworkInnerMarkup(design, axial));
     expect(paths(highlight(design, axial, 'angleDistribution'))).toEqual(axialPetals.slice(1, -1));
-    const outerEdge = { ...values, appearance: 'outerEdge' };
+    const outerEdge: FlowerIconParams = { ...values, appearance: 'outerEdge' };
     expect(paths(highlight(design, outerEdge, 'lineWeight'))).toEqual(paths(buildArtworkInnerMarkup(design, outerEdge)));
   });
 
@@ -185,7 +186,7 @@ describe('editor-specific geometry and edge cases', () => {
   it('account-icon: imports settings and artwork saved before Height was added', () => {
     const design = accountIconDesign;
     const defaults = getDefaults(design);
-    const previousSettings = { ...defaults };
+    const previousSettings: ParamRecord = { ...defaults };
     delete previousSettings.height;
     const previousSvg = buildExportSvg(design, defaults).replace('"height":120,', '');
 
@@ -347,7 +348,7 @@ describe('editor-specific geometry and edge cases', () => {
   });
 
   it('home-icon: highlights the active parameter geometry', () => {
-    const settings = getDefaults(homeIconDesign) as HomeIconParams;
+    const settings = getDefaults(homeIconDesign);
     const highlight = (key: string) => {
       const layer = svgNode('g');
       homeIconDesign.drawParameterHighlight!(layer, settings, key);
@@ -394,13 +395,13 @@ describe('editor-specific geometry and edge cases', () => {
   });
 
   it('home-icon: measures door width and height along the guide centerlines', () => {
-    const settings = getDefaults(homeIconDesign) as HomeIconParams;
+    const settings = getDefaults(homeIconDesign);
     const guides = buildGuidesMarkup(homeIconDesign, settings);
     expect(guides).toContain('M -11 33 H 11 M 0 22 V 58');
   });
 
   it('home-icon: fits the apex offset when the roof slopes get shorter', () => {
-    const settings = getDefaults(homeIconDesign) as HomeIconParams;
+    const settings = getDefaults(homeIconDesign);
     const param = getAllParameters(homeIconDesign).find((p) => p.key === 'apexCurveOffset');
     if (param?.type !== 'number') throw new Error('Expected an apex curve offset control.');
     settings.apexCurveOffset = computeBounds(param, homeIconDesign.limits!(settings)).max;
@@ -434,7 +435,7 @@ describe('editor-specific geometry and edge cases', () => {
   });
 
   it('home-icon: limits roof rise by the painted apex as the curve offset changes', () => {
-    const defaults = getDefaults(homeIconDesign) as HomeIconParams;
+    const defaults = getDefaults(homeIconDesign);
     const sharp = { ...defaults, apexCurveOffset: 0 };
     expect(homeIconDesign.limits!(sharp).roofRise[1]).toBe(63);
 
@@ -518,12 +519,12 @@ describe('editor-specific geometry and edge cases', () => {
     expect(svg.includes('stroke-miterlimit="')).toBe(join === 'miter');
     expect(importSettingsFromText(bagIconDesign, svg)).toEqual(next);
 
-    const extra = bagIconDesign.getSectionExtra?.('handle-construction', next as any);
+    const extra = bagIconDesign.getSectionExtra?.('handle-construction', next);
     expect(extra?.measurements).toHaveLength(2);
   });
 
   it.each([84, 96])('bag-icon: keeps curve and handle limits independent at %s°', (sideAngle) => {
-    const defaults = getDefaults(bagIconDesign) as BagIconParams;
+    const defaults = getDefaults(bagIconDesign);
     const sharp = { ...defaults, sideAngle };
     const rounded = { ...sharp, topCurveOffset: 48 };
     const limits = bagIconDesign.limits!;
@@ -539,7 +540,7 @@ describe('editor-specific geometry and edge cases', () => {
 
   it('bag-icon: measures handle height from the painted top of the bag', () => {
     const design = bagIconDesign;
-    const defaults = getDefaults(design) as BagIconParams;
+    const defaults = getDefaults(design);
     const minHeight = defaults.handleRadius - defaults.lineWeight / 2;
     expect(design.limits!(defaults).handleHeight).toEqual([minHeight, 44]);
 
@@ -564,7 +565,7 @@ describe('editor-specific geometry and edge cases', () => {
 
   it('bag-icon: restores previously saved shapes with the handle at the canvas edge', () => {
     const design = bagIconDesign;
-    const previous = getDefaults(design);
+    const previous: ParamRecord = getDefaults(design);
     previous.bagHeight = 68;
     delete previous.handleHeight;
     const restored = restoreSavedSettings(design, previous);
@@ -575,13 +576,15 @@ describe('editor-specific geometry and edge cases', () => {
 
   it('flower-icon: supports outerEdge silhouette tracing, axial petals, and randomize', () => {
     const defaults = getDefaults(flowerIconDesign);
-    const outerEdge = validateSettings(flowerIconDesign, {
+    const outerEdge: FlowerIconParams = {
       ...defaults,
       appearance: 'outerEdge',
       numPetals: 6,
       evenAlignment: 'axial',
       angleDistribution: { count: 6, bearings: [60, 120, 180] },
-    });
+    };
+    expect(() => validateSettings(flowerIconDesign, outerEdge)).toThrow(/canvas/);
+    flowerIconDesign.fit!(outerEdge, 'evenAlignment');
     const svg = buildExportSvg(flowerIconDesign, outerEdge);
     expect(svg).toContain('<path d="M ');
     expect(importSettingsFromText(flowerIconDesign, svg)).toEqual(outerEdge);

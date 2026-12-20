@@ -23,7 +23,7 @@ export interface ProfileTransition {
   points: Point2D[];
 }
 
-export interface FlowerIconParams {
+export type FlowerIconParams = {
   appearance: 'filled' | 'outlined' | 'outerEdge';
   color: string;
   lineWeight: number;
@@ -33,7 +33,7 @@ export interface FlowerIconParams {
   angleDistribution: AngleDistribution;
   profileKeyframes: ProfileKeyframe[];
   profileTransition: ProfileTransition;
-}
+};
 
 export interface ProfileChannelDef {
   key: keyof Omit<ProfileKeyframe, 't'>;

@@ -2,7 +2,7 @@ import { ICON_HALF, ICON_SIZE, roundNumber, svgNode } from '~/lib/svg';
 import type { IconDesign, LimitsMap } from '~/lib/types';
 import { defaultIconColor, defaultLineWeight, styleOptions } from './appearance';
 
-export interface AccountIconParams {
+export type AccountIconParams = {
   appearance: 'filled' | 'outlined';
   color: string;
   lineWeight: number;
@@ -11,7 +11,7 @@ export interface AccountIconParams {
   neckHeight: number;
   curveOffset: number;
   showBottomLine: boolean;
-}
+};
 
 type Point2D = [number, number];
 

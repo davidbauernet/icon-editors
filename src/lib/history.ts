@@ -7,10 +7,19 @@ export function cloneState<T>(value: T): T {
   return JSON.parse(JSON.stringify(value));
 }
 
+// Text entry coalesces by field and time. A pointer gesture owns a unique
+// token from pointerdown through the final flush, regardless of elapsed time.
+export type HistoryTag = string | number;
+let gestureId = 0;
+
+export function beginGesture(): number {
+  return ++gestureId;
+}
+
 export interface HistoryState {
   undoStack: HistoryEntry[];
   redoStack: HistoryEntry[];
-  lastTag: string | null;
+  lastTag: HistoryTag | null;
   lastTime: number;
 }
 
@@ -26,10 +35,11 @@ export function createHistoryState(): HistoryState {
 export function pushHistoryEntry(
   history: HistoryState,
   current: HistoryEntry,
-  tag?: string
+  tag?: HistoryTag
 ): void {
   const now = Date.now();
-  if (tag && tag === history.lastTag && now - history.lastTime < COALESCE_WINDOW_MS) {
+  if (tag !== undefined && tag === history.lastTag &&
+      (typeof tag === 'number' || now - history.lastTime < COALESCE_WINDOW_MS)) {
     history.lastTime = now;
     return;
   }

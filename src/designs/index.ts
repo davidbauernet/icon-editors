@@ -4,21 +4,21 @@ import { bagIconDesign } from './bag-icon';
 import { flowerIconDesign } from './flower-icon';
 import { homeIconDesign } from './home-icon';
 
-const DESIGNS: IconDesign<any, any>[] = [
+const DESIGNS: IconDesign[] = [
   homeIconDesign,
   flowerIconDesign,
   bagIconDesign,
   accountIconDesign,
 ];
 
-const DESIGN_MAP = new Map<string, IconDesign<any, any>>(
+const DESIGN_MAP = new Map<string, IconDesign>(
   DESIGNS.map((d) => [d.id, d])
 );
 
-export function listDesigns(): IconDesign<any, any>[] {
+export function listDesigns(): IconDesign[] {
   return DESIGNS;
 }
 
-export function getDesign(id: string): IconDesign<any, any> | undefined {
+export function getDesign(id: string): IconDesign | undefined {
   return DESIGN_MAP.get(id);
 }

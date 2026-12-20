@@ -128,11 +128,20 @@ export function buildArtworkInnerMarkup(
   return serializeChildren(root);
 }
 
-export function buildExportSvg(
-  design: IconDesign,
-  values: ParamRecord
-): string {
+export function buildPreview(design: IconDesign, values: ParamRecord) {
   const root = buildArtworkNode(design, values);
+  return {
+    artworkMarkup: serializeChildren(root),
+    guidesMarkup: buildGuidesMarkup(design, values),
+    exportSvg: serializeExport(root, design, values),
+  };
+}
+
+export function buildExportSvg(design: IconDesign, values: ParamRecord): string {
+  return serializeExport(buildArtworkNode(design, values), design, values);
+}
+
+function serializeExport(root: SvgNodeBuilder, design: IconDesign, values: ParamRecord): string {
   const metadata = svgNode('metadata', { id: `${design.id}-parameters` });
   metadata.textContent = JSON.stringify(values);
   root.children.unshift(metadata);

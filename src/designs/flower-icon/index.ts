@@ -1,8 +1,14 @@
+import { isOnStep } from '~/lib/io';
 import { roundNumber, svgNode } from '~/lib/svg';
 import type { IconDesign } from '~/lib/types';
 import { cornerJoinOptions, defaultIconColor, defaultLineWeight, styleOptions } from '../appearance';
 import {
+  bearingLimits,
   defaultKeyframes,
+  fanFits,
+  isAxialDistribution,
+  maxProfileKeyframes,
+  minKeyframeGap,
   drawBezierHandles,
   fitBearingsToSpread,
   fitLockedPetalLengths,
@@ -24,9 +30,9 @@ import {
   type FlowerIconParams,
 } from './geometry';
 
-export interface FlowerExtraState {
+export type FlowerExtraState = {
   lockedProfileRatios: Record<string, number[]>;
-}
+};
 
 function hslToHex(h: number, s: number, l: number): string {
   const sl = s / 100;
@@ -61,8 +67,8 @@ function validateAngleDistribution(raw: unknown): AngleDistribution {
   ) {
     throw new Error('angleDistribution.count is out of range.');
   }
-  if (!Array.isArray(obj.bearings) || obj.bearings.length === 0) {
-    throw new Error('angleDistribution.bearings must be a non-empty array.');
+  if (!Array.isArray(obj.bearings) || obj.bearings.length !== Math.floor(obj.count / 2)) {
+    throw new Error('The number of bearings must match angleDistribution.count.');
   }
   const bearings = obj.bearings.map((b) => {
     if (typeof b !== 'number' || !Number.isFinite(b) || b <= 0 || b > 180) {
@@ -70,35 +76,52 @@ function validateAngleDistribution(raw: unknown): AngleDistribution {
     }
     return roundNumber(b);
   });
-  return { count: obj.count, bearings };
+  // The authored count can differ from the current count after resampling.
+  const distribution = { count: obj.count, bearings };
+  const axial = isAxialDistribution(distribution);
+  bearings.forEach((angle, index) => {
+    const [min, max] = bearingLimits(distribution.count, bearings, index, axial);
+    if (angle < min || angle > max) {
+      throw new Error('Bearings must be ordered and keep neighboring petals at least 0.1° apart.');
+    }
+  });
+  return distribution;
 }
 
 function validateProfileKeyframes(raw: unknown): ProfileKeyframe[] {
-  if (!Array.isArray(raw) || raw.length < 2) {
-    throw new Error('profileKeyframes must contain at least 2 keyframes.');
+  if (!Array.isArray(raw) || raw.length < 2 || raw.length > maxProfileKeyframes) {
+    throw new Error(`profileKeyframes must contain 2 to ${maxProfileKeyframes} keyframes.`);
   }
-  return raw.map((kf) => {
+  let previous = -1;
+  return raw.map((kf, index) => {
     if (!kf || typeof kf !== 'object' || Array.isArray(kf)) {
       throw new Error('Invalid profile keyframe.');
     }
     const rec = kf as Record<string, unknown>;
-    if (typeof rec.t !== 'number' || rec.t < 0 || rec.t > 1) {
+    if (typeof rec.t !== 'number' || !Number.isFinite(rec.t) || rec.t < 0 || rec.t > 1) {
       throw new Error('Keyframe t must be between 0 and 1.');
     }
-    const next: Record<string, number> = { t: roundNumber(rec.t) };
+    const t = roundNumber(rec.t);
+    if ((index === 0 && t !== 0) || (index === raw.length - 1 && t !== 1) ||
+        roundNumber(t - previous) < minKeyframeGap) {
+      throw new Error('Keyframes must run from 0 to 1 with a gap of at least 0.02.');
+    }
+    previous = t;
+    const next: ProfileKeyframe = { ...defaultKeyframes[0], t };
     for (const ch of profileChannels) {
       const val = rec[ch.key];
       if (
         typeof val !== 'number' ||
         !Number.isFinite(val) ||
         val < ch.min - 1e-8 ||
-        val > ch.max + 1e-8
+        val > ch.max + 1e-8 ||
+        !isOnStep(ch, val)
       ) {
-        throw new Error(`Keyframe ${ch.label} is out of range.`);
+        throw new Error(`Keyframe ${ch.label} is outside its range or step.`);
       }
       next[ch.key] = roundNumber(val);
     }
-    return next as unknown as ProfileKeyframe;
+    return next;
   });
 }
 
@@ -110,16 +133,24 @@ function validateProfileTransition(raw: unknown): ProfileTransition {
   if (!Array.isArray(obj.points)) {
     throw new Error('profileTransition.points must be an array.');
   }
+  if (obj.points.length > Math.floor(geometryRanges.numPetals.max / 2) - 1) {
+    throw new Error('Too many transition points.');
+  }
+  let previous = 0;
   const points = obj.points.map((pt) => {
     if (
       !Array.isArray(pt) ||
       pt.length !== 2 ||
-      typeof pt[0] !== 'number' ||
-      typeof pt[1] !== 'number'
+      !Number.isFinite(pt[0]) || !Number.isFinite(pt[1]) ||
+      pt[0] <= previous || pt[0] >= 1 || pt[1] < 0 || pt[1] > 100
     ) {
       throw new Error('Invalid transition point.');
     }
-    return [roundNumber(pt[0]), roundNumber(pt[1])] as Point2D;
+    // Rounding x to three decimals can collapse two tightly spaced petals.
+    const x = Number(pt[0].toFixed(6));
+    if (x <= previous || x >= 1) throw new Error('Transition points are too close together.');
+    previous = x;
+    return [x, roundNumber(pt[1])] as Point2D;
   });
   return { points };
 }
@@ -212,6 +243,9 @@ export const flowerIconDesign: IconDesign<FlowerIconParams, FlowerExtraState> = 
   description: 'Adjust the petals and export the flower as an SVG.',
   initialExtraState: () => ({ lockedProfileRatios: {} }),
   randomize: randomizeFlower,
+  widgetHelp: {
+    'flower-super-petal': '3D super petal · Drag to orbit, Ctrl+scroll (or − / +) to zoom, double-click to reset. Each petal turns by its angle from upright. The circle’s radius is one quarter of the longest petal length.',
+  },
   sections: [
     {
       label: 'Appearance',
@@ -330,8 +364,8 @@ export const flowerIconDesign: IconDesign<FlowerIconParams, FlowerExtraState> = 
       parameters: [],
     },
   ],
-  limits() {
-    return {};
+  validateGeometry(p) {
+    if (!fanFits(p)) throw new Error('The petals extend beyond the 120 × 120 canvas.');
   },
   fit(p, changedKey, extra) {
     const geometryKeys = new Set([
@@ -346,7 +380,9 @@ export const flowerIconDesign: IconDesign<FlowerIconParams, FlowerExtraState> = 
     if (geometryKeys.has(changedKey)) {
       const lockedLength = extra?.lockedProfileRatios?.length;
       if (lockedLength && lockedLength.length === p.profileKeyframes.length) {
-        fitLockedPetalLengths(p, lockedLength);
+        if (!fitLockedPetalLengths(p, lockedLength)) {
+          throw new Error('The petals cannot fit at this ratio. Unlock petal length to make this change.');
+        }
       } else {
         fitPetalLengths(p);
       }

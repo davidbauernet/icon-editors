@@ -1,14 +1,14 @@
 import { roundNumber, svgNode } from '~/lib/svg';
 import type { IconDesign, LimitsMap } from '~/lib/types';
 
-export interface RoundedShapeParams {
+export type RoundedShapeParams = {
   appearance: 'filled' | 'outlined';
   color: string;
   lineWeight: number;
   width: number;
   height: number;
   cornerRadius: number;
-}
+};
 
 /**
  * Starter template ported from docs/mockups/parameterized-icon-template.
