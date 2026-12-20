@@ -251,8 +251,22 @@
   stroke-dasharray: 1.5 1.15;
 }
 
+.preview-highlight {
+  opacity: 0.5;
+}
+
 .parameter-highlight {
-  stroke: light-dark(#1968ae, #84c6ff);
+  --parameter-highlight-color: light-dark(black, white);
+  stroke: var(--parameter-highlight-color);
+}
+
+.parameter-highlight.is-petal-pair,
+.parameter-highlight.is-filled {
+  fill: var(--parameter-highlight-color);
+}
+
+.parameter-highlight.is-filled {
+  stroke: none;
 }
 
 .handle-guide {

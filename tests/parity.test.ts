@@ -7,6 +7,7 @@ import { flowerIconDesign } from '~/designs/flower-icon';
 import { homeIconDesign, type HomeIconParams } from '~/designs/home-icon';
 import { computeBounds, getAllParameters, getDefaults, importSettingsFromText, validateSettings } from '~/lib/io';
 import { buildArtworkInnerMarkup, buildExportSvg, buildGuidesMarkup, serializeChildren, svgNode } from '~/lib/svg';
+import type { IconDesign, ParamRecord } from '~/lib/types';
 
 describe('design registry', () => {
   it('registers all four active icon editors', () => {
@@ -24,10 +25,13 @@ describe('design registry', () => {
 });
 
 describe('appearance controls', () => {
-  it('gives every icon the same default color and a visible Style group', () => {
+  it('gives every icon the same default color and line weight and a visible Style group', () => {
     for (const design of listDesigns()) {
       const style = getAllParameters(design).find((param) => param.key === 'appearance');
-      expect(getDefaults(design).color).toBe('#47453f');
+      const defaults = getDefaults(design);
+      expect(defaults.color).toBe('#47453f');
+      expect(defaults.lineWeight).toBe(4);
+      expect(buildExportSvg(design, defaults)).toContain('stroke-width="4"');
       expect(style).toMatchObject({
         type: 'choice',
         label: 'Style',
@@ -100,6 +104,61 @@ describe('SVG generation and round-trip import/export', () => {
       expect(() => importSettingsFromText(design, tampered)).toThrow();
     });
   }
+});
+
+describe('parameter highlights', () => {
+  function highlight(design: IconDesign, values: ParamRecord, key: string) {
+    const layer = svgNode('g');
+    design.drawParameterHighlight!(layer, values, key);
+    return serializeChildren(layer);
+  }
+
+  it('targets adjustable flower petals and traces the current silhouette', () => {
+    const design = flowerIconDesign;
+    const values = getDefaults(design);
+    const paths = (markup: string) => Array.from(markup.matchAll(/ d="([^"]+)"/g), (match) => match[1]);
+    const petals = paths(buildArtworkInnerMarkup(design, values));
+    expect(paths(highlight(design, values, 'angleDistribution'))).toEqual(petals.slice(1));
+    expect(paths(highlight(design, values, 'profileTransition'))).toEqual(petals.slice(1, -2));
+
+    const axial = { ...values, numPetals: 6, evenAlignment: 'axial' };
+    const axialPetals = paths(buildArtworkInnerMarkup(design, axial));
+    expect(paths(highlight(design, axial, 'angleDistribution'))).toEqual(axialPetals.slice(1, -1));
+    const outerEdge = { ...values, appearance: 'outerEdge' };
+    expect(paths(highlight(design, outerEdge, 'lineWeight'))).toEqual(paths(buildArtworkInnerMarkup(design, outerEdge)));
+  });
+
+  it('highlights bag walls, square and rounded corners, and handle segments separately', () => {
+    const design = bagIconDesign;
+    const values = getDefaults(design);
+    expect(highlight(design, values, 'sideAngle')).not.toMatch(/ [AQZ] /);
+    expect(highlight(design, values, 'topCurveOffset')).toContain(' L ');
+    expect(highlight(design, values, 'topCurveOffset')).not.toContain(' Q ');
+    expect(highlight(design, values, 'curveOffset').match(/ Q /g)).toHaveLength(2);
+    const beveled = { ...values, bodyCorners: 'bevel' };
+    const joins = highlight(design, beveled, 'bodyCorners');
+    expect(joins).toEqual(highlight(design, beveled, 'topCurveOffset'));
+    expect(joins).toContain('stroke-linejoin="bevel"');
+    expect(highlight(design, values, 'handleExtensionPercent')).toContain('is-filled');
+    expect(highlight(design, values, 'handleExtensionPercent')).not.toContain('A 23 23');
+    expect(highlight(design, values, 'handleRadius')).toContain('A 23 23');
+    expect(highlight(design, { ...values, handleRadius: 0 }, 'lineCap')).toBe('');
+  });
+
+  it('highlights the account neck, bottom corners, and hidden bottom line separately', () => {
+    const design = accountIconDesign;
+    const values = getDefaults(design);
+    const neck = highlight(design, values, 'neckHeight');
+    expect(neck).toContain(' C ');
+    expect(neck).toContain(' A ');
+    expect(neck).not.toContain(' Q ');
+    expect(highlight(design, values, 'curveOffset').match(/ Q /g)).toHaveLength(2);
+    expect(highlight(design, { ...values, curveOffset: 0 }, 'curveOffset')).toContain(' V ');
+    const bottom = highlight(design, values, 'showBottomLine');
+    expect(bottom).toContain('d="M 53 58 H -53"');
+    expect(bottom).not.toContain('stroke-dasharray');
+    expect(highlight(design, { ...values, showBottomLine: false }, 'showBottomLine')).toContain('stroke-dasharray');
+  });
 });
 
 describe('editor-specific geometry and edge cases', () => {

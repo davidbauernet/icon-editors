@@ -1,6 +1,6 @@
 import { roundNumber, svgNode } from '~/lib/svg';
 import type { IconDesign, LimitsMap } from '~/lib/types';
-import { defaultIconColor, styleOptions } from './appearance';
+import { defaultIconColor, defaultLineWeight, styleOptions } from './appearance';
 
 export interface AccountIconParams {
   appearance: 'filled' | 'outlined';
@@ -102,17 +102,22 @@ function geometry(p: AccountIconParams) {
   const base = showBottomLine
     ? `H ${-cornerBase}`
     : `M ${-cornerBase} ${curveOffset > 0 ? bottom : sideEnd}`;
+  const rightShoulder = `C ${firstX} ${firstY} ${secondX} ${secondY} ${side} ${shoulderBottom}`;
+  const leftShoulder = `C ${-secondX} ${secondY} ${-firstX} ${firstY} ${-startX} ${join.y}`;
+  const rightTop = `M ${join.x} ${join.y}${connectsAcrossTop ? ` H ${startX}` : ''}`;
+  const leftTop = connectsAcrossTop ? `H ${-join.x}` : '';
+  const rightCorner = curveOffset > 0 ? `Q ${side} ${bottom} ${cornerBase} ${bottom}` : '';
+  const leftCorner = curveOffset > 0 ? `Q ${-side} ${bottom} ${-side} ${cornerSide}` : '';
   const torso = [
-    `M ${join.x} ${join.y}`,
-    connectsAcrossTop ? `H ${startX}` : '',
-    `C ${firstX} ${firstY} ${secondX} ${secondY} ${side} ${shoulderBottom}`,
+    rightTop,
+    rightShoulder,
     `V ${sideEnd}`,
-    curveOffset > 0 ? `Q ${side} ${bottom} ${cornerBase} ${bottom}` : '',
+    rightCorner,
     base,
-    curveOffset > 0 ? `Q ${-side} ${bottom} ${-side} ${cornerSide}` : '',
+    leftCorner,
     `V ${shoulderBottom}`,
-    `C ${-secondX} ${secondY} ${-firstX} ${firstY} ${-startX} ${join.y}`,
-    connectsAcrossTop ? `H ${-join.x}` : '',
+    leftShoulder,
+    leftTop,
     showBottomLine && join.x === 0 ? 'Z' : '',
   ]
     .filter(Boolean)
@@ -125,6 +130,14 @@ function geometry(p: AccountIconParams) {
     headBottom,
     torsoTop,
     corner: { x: side, y: bottom, sideY: cornerSide, baseX: cornerBase },
+    shoulders: `${rightTop} ${rightShoulder} M ${-side} ${shoulderBottom} ${leftShoulder} ${leftTop}`.trimEnd(),
+    bottomCorners: curveOffset > 0
+      ? `M ${side} ${cornerSide} ${rightCorner} M ${-cornerBase} ${bottom} ${leftCorner}`
+      : [-1, 1].map((sign) =>
+          `M ${sign * side} ${Math.max(shoulderBottom, sideEnd - 4)} V ${sideEnd}` +
+          (showBottomLine ? ` H ${sign * (side - 4)}` : '')
+        ).join(' '),
+    bottomLine: `M ${cornerBase} ${bottom} H ${-cornerBase}`,
   };
 }
 
@@ -162,7 +175,7 @@ export const accountIconDesign: IconDesign<AccountIconParams> = {
           min: 1,
           max: 20,
           step: 0.1,
-          initial: 3.5,
+          initial: defaultLineWeight,
           hint: 'Sets how thick the outline is.',
           constraint:
             'The weight leaves space inside both outlines, even when the head overlaps the torso.',
@@ -287,6 +300,40 @@ export const accountIconDesign: IconDesign<AccountIconParams> = {
       svgNode('path', { d: torso, 'stroke-linejoin': 'miter', ...paint }),
       svgNode('circle', { ...head, ...paint })
     );
+  },
+  drawParameterHighlight(layer, p, key) {
+    const { head, torso, shoulders, bottomCorners, bottomLine } = geometry(p);
+    const paint = {
+      class: 'parameter-highlight',
+      fill: 'none',
+      'stroke-width': p.lineWeight,
+      'stroke-linejoin': 'miter',
+    };
+    switch (key) {
+      case 'appearance':
+      case 'color':
+      case 'lineWeight':
+      case 'headTorsoRatio':
+        layer.append(svgNode('path', { d: torso, ...paint }), svgNode('circle', { ...head, ...paint }));
+        break;
+      case 'neckHeight': {
+        const x = roundNumber(head.r / 2);
+        const y = roundNumber(head.cy + Math.sqrt(head.r ** 2 - x ** 2));
+        const lowerHead = `M ${x} ${y} A ${head.r} ${head.r} 0 0 1 ${-x} ${y}`;
+        layer.append(svgNode('path', { d: `${shoulders} ${lowerHead}`, ...paint }));
+        break;
+      }
+      case 'curveOffset':
+        layer.append(svgNode('path', { d: bottomCorners, ...paint }));
+        break;
+      case 'showBottomLine':
+        layer.append(svgNode('path', {
+          d: bottomLine,
+          ...paint,
+          'stroke-dasharray': p.appearance === 'outlined' && !p.showBottomLine ? '3 2' : undefined,
+        }));
+        break;
+    }
   },
   drawGuides(layer, p) {
     const { head, torso, join, headBottom, torsoTop, corner } = geometry(p);

@@ -365,28 +365,15 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
     : undefined;
 
   let highlightMarkup = '';
-  let highlightOpacity = 0.22;
   if (design.drawHighlight && state.highlightedPair !== null) {
-    const isDark =
-      typeof document !== 'undefined' &&
-      document.documentElement.dataset.theme === 'dark';
     const layer = svgNode('g');
-    const info = design.drawHighlight(
-      layer,
-      state.values,
-      state.highlightedPair,
-      isDark
-    );
-    if (info) {
-      highlightMarkup = serializeChildren(layer);
-      highlightOpacity = info.opacity;
-    }
+    design.drawHighlight(layer, state.values, state.highlightedPair);
+    highlightMarkup = serializeChildren(layer);
   }
   if (!highlightMarkup && design.drawParameterHighlight && activeParameter) {
     const layer = svgNode('g');
     design.drawParameterHighlight(layer, state.values, activeParameter.key);
     highlightMarkup = serializeChildren(layer);
-    highlightOpacity = 1;
   }
 
   const currentKey = JSON.stringify(state.values);
@@ -425,10 +412,10 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
     <main class="workspace">
       <div class="preview-column">
         <PreviewStage
+          designId={designId}
           designTitle={design.title}
           artworkMarkup={artworkMarkup}
           highlightMarkup={highlightMarkup}
-          highlightOpacity={highlightOpacity}
           guidesMarkup={guidesMarkup}
           shortcutsDisabled={state.dialogOpen}
           onHoverHelp$={handleHoverHelp}

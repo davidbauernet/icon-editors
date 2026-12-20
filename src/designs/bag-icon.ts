@@ -1,6 +1,6 @@
 import { svgNode } from '~/lib/svg';
 import type { IconDesign, LimitsMap, SectionExtraInfo } from '~/lib/types';
-import { cornerJoinOptions, defaultIconColor, styleOptions } from './appearance';
+import { cornerJoinOptions, defaultIconColor, defaultLineWeight, styleOptions } from './appearance';
 
 export interface BagIconParams {
   appearance: 'filled' | 'outlined';
@@ -142,15 +142,43 @@ function geometry(settings: BagIconParams) {
           `A ${pathNumber(inner)} ${pathNumber(inner)} 0 0 1 ${svgPoint([inner, arcBase])}`,
           `V ${capY} ${capTo(r)} Z`,
         ].join(' ');
+  const handleEnds = (y: number) => [
+    `M ${-r} ${y} V ${capY} ${capTo(-inner)} V ${y} Z`,
+    `M ${pathNumber(inner)} ${y} V ${capY} ${capTo(r)} V ${y} Z`,
+  ].join(' ');
+  const bottomRight = `Q ${svgPoint(B)} ${svgPoint(F)}`;
+  const bottomLeft = `Q ${svgPoint(A)} ${svgPoint(G)}`;
+  const topRight = `Q ${svgPoint(C)} ${svgPoint(O)}`;
+  const topLeft = `Q ${svgPoint(D)} ${svgPoint(Q)}`;
+  const rightWall = `L ${svgPoint(topCurveOffset ? N : C)}`;
+  const leftWall = `L ${svgPoint(curveOffset ? H : A)}`;
+  const topEdge = topCurveOffset
+    ? `${topRight} L ${svgPoint(P)} ${topLeft}`
+    : `L ${svgPoint(D)}`;
   const body = [
     curveOffset
-      ? `M ${svgPoint(G)} L ${svgPoint(E)} Q ${svgPoint(B)} ${svgPoint(F)}`
+      ? `M ${svgPoint(G)} L ${svgPoint(E)} ${bottomRight}`
       : `M ${svgPoint(A)} L ${svgPoint(B)}`,
-    topCurveOffset
-      ? `L ${svgPoint(N)} Q ${svgPoint(C)} ${svgPoint(O)} L ${svgPoint(P)} Q ${svgPoint(D)} ${svgPoint(Q)}`
-      : `L ${svgPoint(C)} L ${svgPoint(D)}`,
-    curveOffset ? `L ${svgPoint(H)} Q ${svgPoint(A)} ${svgPoint(G)} Z` : 'Z',
+    rightWall,
+    topEdge,
+    curveOffset ? `${leftWall} ${bottomLeft} Z` : 'Z',
   ].join(' ');
+  const rightWallStart = `M ${svgPoint(curveOffset ? F : B)}`;
+  const sidePaths = [
+    `${rightWallStart} ${rightWall}`,
+    `M ${svgPoint(topCurveOffset ? Q : D)} ${leftWall}`,
+  ].join(' ');
+  // At zero offset, highlight the short runs a curve would replace.
+  const squareCorners = (isTop: boolean) => {
+    const [x, y] = isTop ? C : B;
+    const flatRun = Math.min(4, Math.max(0, x));
+    const remainingSide = bodyRise / wall.rise - (isTop ? curveOffset : topCurveOffset);
+    const sideRun = (isTop ? -1 : 1) * Math.max(0, Math.min(4, remainingSide));
+    return [-1, 1].map((sign) => [
+      `M ${svgPoint([sign * (x - sideRun * wall.run), y + sideRun * wall.rise])}`,
+      `L ${svgPoint([sign * x, y])} L ${svgPoint([sign * (x - flatRun), y])}`,
+    ].join(' ')).join(' ');
+  };
   const centerArc = pathNumber(centerRadius);
   const handleGuide = handle
     ? `M ${svgPoint(L)} L ${svgPoint(J)} A ${centerArc} ${centerArc} 0 0 0 ${svgPoint(K)} L ${svgPoint(M)}`
@@ -160,6 +188,16 @@ function geometry(settings: BagIconParams) {
     body,
     handle,
     handleGuide,
+    sidePaths,
+    upperBody: `${rightWallStart} ${rightWall} ${topEdge} ${leftWall}`,
+    topCorners: topCurveOffset
+      ? `M ${svgPoint(N)} ${topRight} M ${svgPoint(P)} ${topLeft}`
+      : squareCorners(true),
+    bottomCorners: curveOffset
+      ? `M ${svgPoint(E)} ${bottomRight} M ${svgPoint(H)} ${bottomLeft}`
+      : squareCorners(false),
+    handleLegs: handle ? handleEnds(arcY) : '',
+    handleTips: handle ? handleEnds(pathNumber(Math.max(arcY, capY - Math.max(4, capDepth)))) : '',
     clearance,
     legLength: arcBase - capCenter,
     points: { A, B, C, D, E, F, G, H, J, K, L, M, N, O, P, Q },
@@ -431,7 +469,7 @@ export const bagIconDesign: IconDesign<BagIconParams> = {
           min: 0.5,
           max: 20,
           step: 0.1,
-          initial: 6,
+          initial: defaultLineWeight,
           hint: 'Sets how thick the outline and handle are. Small handles may use thinner lines.',
           constraint:
             'The handle stroke is capped at half the distance between the leg centerlines.',
@@ -572,6 +610,56 @@ export const bagIconDesign: IconDesign<BagIconParams> = {
         ...bodyJoins(p),
       })
     );
+  },
+  drawParameterHighlight(layer, p, key) {
+    const shape = geometry(p);
+    const outline = (d: string) => {
+      if (d) layer.append(svgNode('path', {
+        d,
+        class: 'parameter-highlight',
+        fill: 'none',
+        'stroke-width': p.lineWeight,
+        ...bodyJoins(p),
+      }));
+    };
+    const handle = (d: string) => {
+      if (d) layer.append(svgNode('path', { d, class: 'parameter-highlight is-filled' }));
+    };
+    switch (key) {
+      case 'color':
+      case 'lineWeight':
+        handle(shape.handle);
+        outline(shape.body);
+        break;
+      case 'appearance':
+        outline(shape.body);
+        break;
+      case 'sideAngle':
+        outline(shape.sidePaths);
+        break;
+      case 'bagHeight':
+        outline(shape.upperBody);
+        break;
+      case 'topCurveOffset':
+        outline(shape.topCorners);
+        break;
+      case 'curveOffset':
+        outline(shape.bottomCorners);
+        break;
+      case 'bodyCorners':
+        if (p.topCurveOffset === 0) outline(shape.topCorners);
+        if (p.curveOffset === 0) outline(shape.bottomCorners);
+        break;
+      case 'handleRadius':
+        handle(shape.handle);
+        break;
+      case 'handleExtensionPercent':
+        handle(shape.handleLegs);
+        break;
+      case 'lineCap':
+        handle(shape.handleTips);
+        break;
+    }
   },
   drawGuides(layer, p) {
     const { body, handleGuide, points } = geometry(p);

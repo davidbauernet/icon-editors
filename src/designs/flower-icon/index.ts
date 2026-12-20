@@ -1,6 +1,6 @@
 import { roundNumber, svgNode } from '~/lib/svg';
 import type { IconDesign } from '~/lib/types';
-import { cornerJoinOptions, defaultIconColor, styleOptions } from '../appearance';
+import { cornerJoinOptions, defaultIconColor, defaultLineWeight, styleOptions } from '../appearance';
 import {
   defaultKeyframes,
   drawBezierHandles,
@@ -17,7 +17,6 @@ import {
   petalSlots,
   placedPetals,
   profileChannels,
-  strokeMiterLimit,
   type AngleDistribution,
   type Point2D,
   type ProfileKeyframe,
@@ -41,6 +40,12 @@ function hslToHex(h: number, s: number, l: number): string {
       .padStart(2, '0');
   };
   return `#${f(0)}${f(8)}${f(4)}`;
+}
+
+function artworkPaths(p: FlowerIconParams, petals = placedPetals(p)): string[] {
+  return p.appearance === 'outerEdge'
+    ? outlinePetalPaths(petals)
+    : petals.map((petal) => petalPath(petal, p.cornerJoin));
 }
 
 function validateAngleDistribution(raw: unknown): AngleDistribution {
@@ -237,7 +242,7 @@ export const flowerIconDesign: IconDesign<FlowerIconParams, FlowerExtraState> = 
           label: 'Line weight',
           unit: 'px',
           ...lineWeightRange,
-          initial: 4.5,
+          initial: defaultLineWeight,
           hint: 'Sets how thick the edges are.',
           constraint:
             'The fan fits inside the canvas at the selected line weight. A thicker line can limit petal length.',
@@ -349,18 +354,49 @@ export const flowerIconDesign: IconDesign<FlowerIconParams, FlowerExtraState> = 
   },
   draw(svg, p) {
     const fan = svgNode('g', petalPaint(p));
-    const petals = placedPetals(p);
-    const paths =
-      p.appearance === 'outerEdge'
-        ? outlinePetalPaths(petals)
-        : petals.map((petal) => petalPath(petal, p.cornerJoin));
-    for (const d of paths) {
+    for (const d of artworkPaths(p)) {
       fan.append(svgNode('path', { d }));
     }
     svg.append(fan);
   },
-  drawHighlight(layer, p, highlightedPair, isDark) {
-    if (highlightedPair === null) return null;
+  drawParameterHighlight(layer, p, key) {
+    const petals = placedPetals(p);
+    const axial = isAxialEven(p);
+    const hasTop = p.numPetals % 2 === 1 || axial;
+    let paths: string[];
+    switch (key) {
+      case 'appearance':
+      case 'color':
+      case 'lineWeight':
+      case 'cornerJoin':
+      case 'numPetals':
+      case 'profileKeyframes':
+        paths = artworkPaths(p, petals);
+        break;
+      case 'evenAlignment':
+        if (p.numPetals % 2 === 1) return;
+        paths = artworkPaths(p, petals);
+        break;
+      case 'angleDistribution':
+        // Upright and axial bottom petals stay pinned while bearings change.
+        paths = petals.slice(hasTop ? 1 : 0, axial ? -1 : undefined)
+          .map((petal) => petalPath(petal, p.cornerJoin));
+        break;
+      case 'profileTransition':
+        // The outermost petals are fixed at the Base profile, as the upright
+        // petal is at the Top profile. Split alignment has no upright petal.
+        paths = petals.slice(hasTop ? 1 : 0, axial ? -1 : -2)
+          .map((petal) => petalPath(petal, p.cornerJoin));
+        break;
+      default:
+        return;
+    }
+    const paint = petalPaint(p);
+    for (const d of paths) {
+      layer.append(svgNode('path', { ...paint, d, class: 'parameter-highlight', fill: 'none' }));
+    }
+  },
+  drawHighlight(layer, p, highlightedPair) {
     const petals = placedPetals(p);
     const axial = isAxialEven(p);
     const hasTop = p.numPetals % 2 === 1 || axial;
@@ -374,24 +410,17 @@ export const flowerIconDesign: IconDesign<FlowerIconParams, FlowerExtraState> = 
       const start = (hasTop ? 1 : 0) + 2 * highlightedPair;
       targets = petals.slice(start, start + 2);
     }
-    if (targets.length === 0) return null;
-    const opacity =
-      p.appearance === 'filled' ? (isDark ? 0.16 : 0.22) : isDark ? 0.1 : 0.28;
+    const paint = petalPaint(p);
     for (const curves of targets) {
       layer.append(
         svgNode('path', {
+          ...paint,
           d: petalPath(curves, p.cornerJoin),
-          fill: '#ffffff',
-          stroke: '#ffffff',
-          'stroke-width': p.lineWeight,
-          'stroke-linejoin': p.cornerJoin,
-          ...(p.cornerJoin === 'miter' && {
-            'stroke-miterlimit': strokeMiterLimit,
-          }),
+          class: 'parameter-highlight is-petal-pair',
+          'fill-opacity': p.appearance === 'filled' ? undefined : 0.28,
         })
       );
     }
-    return { opacity };
   },
   drawGuides(layer, p) {
     const petals = placedPetals(p);

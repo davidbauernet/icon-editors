@@ -5,12 +5,13 @@ import {
   useVisibleTask$,
   type QRL,
 } from '@qwik.dev/core';
+import { safeGetItem, safeSetItem } from '~/lib/storage';
 
 export interface PreviewStageProps {
+  designId: string;
   designTitle: string;
   artworkMarkup: string;
   highlightMarkup?: string;
-  highlightOpacity?: number;
   guidesMarkup: string;
   shortcutsDisabled: boolean;
   onHoverHelp$: QRL<(key: string, active?: boolean) => void>;
@@ -23,14 +24,16 @@ const BASE_HALF = 72;
 export const PreviewStage = component$<PreviewStageProps>(
   (props) => {
     const {
+      designId,
       designTitle,
       artworkMarkup,
       highlightMarkup,
-      highlightOpacity,
       guidesMarkup,
       onHoverHelp$,
     } = props;
-    const showGuides = useSignal(true);
+    // Wait for the saved preference before drawing any guides.
+    const showGuides = useSignal<boolean>();
+    const guidesStorageKey = `${designId}-guides`;
     const zoom = useSignal(100);
     const panX = useSignal(0);
     const panY = useSignal(0);
@@ -51,7 +54,14 @@ export const PreviewStage = component$<PreviewStageProps>(
       clampPan(panX.value, panY.value, clamped);
     });
 
+    const setGuides = $((visible: boolean) => {
+      showGuides.value = visible;
+      safeSetItem(guidesStorageKey, String(visible));
+    });
+
     useVisibleTask$(({ cleanup }) => {
+      showGuides.value = safeGetItem(guidesStorageKey) !== 'false';
+
       const onKeyDown = (event: KeyboardEvent) => {
         if (
           props.shortcutsDisabled ||
@@ -64,7 +74,7 @@ export const PreviewStage = component$<PreviewStageProps>(
 
         if (event.key.toLowerCase() === 'g') {
           event.preventDefault();
-          if (!event.repeat) showGuides.value = !showGuides.value;
+          if (!event.repeat) setGuides(!showGuides.value);
         } else if (event.key === '0') {
           event.preventDefault();
           setZoom(100);
@@ -90,10 +100,13 @@ export const PreviewStage = component$<PreviewStageProps>(
       cleanup(() => el.removeEventListener('wheel', onWheel));
     });
 
-    const viewHalf = BASE_HALF / (zoom.value / 100);
+    const currentZoom = zoom.value;
+    const viewHalf = BASE_HALF / (currentZoom / 100);
     const viewBox = `${panX.value - viewHalf} ${panY.value - viewHalf} ${viewHalf * 2} ${viewHalf * 2}`;
-    const isPannable = zoom.value > 100;
-    const isPreset = ZOOM_PRESETS.includes(zoom.value);
+    const isPannable = currentZoom > 100;
+    const zoomOptions = ZOOM_PRESETS.includes(currentZoom)
+      ? ZOOM_PRESETS
+      : [...ZOOM_PRESETS, currentZoom].sort((a, b) => a - b);
 
     return (
       <section class="preview" aria-label={`${designTitle} preview`}>
@@ -107,15 +120,11 @@ export const PreviewStage = component$<PreviewStageProps>(
             <select
               aria-label="Preview zoom"
               aria-keyshortcuts="Control+0 Meta+0"
-              value={String(zoom.value)}
               onChange$={(_, el) => setZoom(Number(el.value))}
             >
-              {!isPreset && (
-                <option value={String(zoom.value)}>{`${zoom.value}%`}</option>
-              )}
-              {ZOOM_PRESETS.map((preset) => (
-                <option key={preset} value={String(preset)}>
-                  {`${preset}%`}
+              {zoomOptions.map((level) => (
+                <option key={level} value={String(level)} selected={level === currentZoom}>
+                  {`${level}%`}
                 </option>
               ))}
             </select>
@@ -205,9 +214,9 @@ export const PreviewStage = component$<PreviewStageProps>(
             <g aria-hidden="true" dangerouslySetInnerHTML={artworkMarkup} />
             {highlightMarkup && (
               <g
+                class="preview-highlight"
                 aria-hidden="true"
                 pointer-events="none"
-                opacity={highlightOpacity ?? 0.22}
                 dangerouslySetInnerHTML={highlightMarkup}
               />
             )}
@@ -225,10 +234,10 @@ export const PreviewStage = component$<PreviewStageProps>(
           <input
             type="checkbox"
             aria-keyshortcuts="Control+G Meta+G"
-            checked={showGuides.value}
-            onChange$={(_, el) => {
-              showGuides.value = el.checked;
-            }}
+            autoComplete="off"
+            checked={showGuides.value === true}
+            disabled={showGuides.value === undefined}
+            onChange$={(_, el) => setGuides(el.checked)}
           />
           Guides
         </label>

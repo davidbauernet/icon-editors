@@ -109,9 +109,8 @@ export interface IconDesign<TParams = any, TExtra = any> {
   drawHighlight?: (
     layer: SvgNodeBuilder,
     values: TParams,
-    highlightedPair: number | null,
-    isDark: boolean
-  ) => { opacity: number } | null;
+    highlightedPair: number
+  ) => void;
   /** Optional preview overlay for the active parameter key */
   drawParameterHighlight?: (layer: SvgNodeBuilder, values: TParams, key: string) => void;
   /** Optional custom section widget (e.g. 3D super petal viewer with no parameter key) */

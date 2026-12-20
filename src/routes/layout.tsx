@@ -7,18 +7,29 @@ import {
 } from '@qwik.dev/core';
 import { Link, useLocation } from '@qwik.dev/router';
 import { getDesign } from '~/designs';
-import { safeSetItem, THEME_STORAGE_KEY } from '~/lib/storage';
+import { safeGetItem, safeSetItem, THEME_STORAGE_KEY } from '~/lib/storage';
 
 export default component$(() => {
   const loc = useLocation();
   const theme = useSignal<'light' | 'dark'>('light');
 
-  useVisibleTask$(() => {
-    const current = document.documentElement.dataset.theme;
-    if (current === 'dark' || current === 'light') {
+  useVisibleTask$(({ cleanup }) => {
+    const syncTheme = () => {
+      const saved = safeGetItem(THEME_STORAGE_KEY);
+      const current = saved === 'dark' || saved === 'light'
+        ? saved
+        : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       theme.value = current;
-    }
-  });
+      document.documentElement.dataset.theme = current;
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === THEME_STORAGE_KEY || event.key === null) syncTheme();
+    };
+
+    window.addEventListener('storage', onStorage);
+    cleanup(() => window.removeEventListener('storage', onStorage));
+    syncTheme();
+  }, { strategy: 'document-ready' });
 
   const setTheme = $((next: 'light' | 'dark') => {
     theme.value = next;

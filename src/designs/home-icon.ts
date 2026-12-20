@@ -1,6 +1,6 @@
 import { roundNumber, svgNode } from '~/lib/svg';
 import type { IconDesign, LimitsMap, NumberParameter } from '~/lib/types';
-import { cornerJoinOptions, defaultIconColor, styleOptions } from './appearance';
+import { cornerJoinOptions, defaultIconColor, defaultLineWeight, styleOptions } from './appearance';
 
 export interface HomeIconParams {
   appearance: 'filled' | 'outlined';
@@ -577,7 +577,7 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
         distance(
           'lineWeight',
           'Line weight',
-          4,
+          defaultLineWeight,
           'Sets the thickness of the outline.',
           'Thicker lines need more room around the doorway and inside the roof outline.'
         ),
