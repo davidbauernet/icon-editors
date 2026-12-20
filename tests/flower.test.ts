@@ -43,6 +43,7 @@ describe('Flower settings', () => {
       [top, { ...top, t: 0.019 }, base],
       [top, { ...top, t: 0.7 }, { ...top, t: 0.3 }, base],
       [{ ...top, length: 51.25 }, base],
+      [{ ...top, length: 0.9 }, base],
       [top, ...[0.1, 0.2, 0.3, 0.4, 0.5].map(t => ({ ...top, t })), base],
     ]) {
       expect(() => validateSettings(flower, { ...defaults, profileKeyframes })).toThrow(/keyframe/i);

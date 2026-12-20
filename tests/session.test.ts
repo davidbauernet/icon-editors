@@ -47,8 +47,18 @@ describe('editor session', () => {
     return session;
   }
 
+  it('scales locked petals below 25 px when switching to axial alignment', () => {
+    const { state, edit } = lockedFlower(100, 25);
+    edit('evenAlignment', 'axial');
+    const p = validateSettings(flower, state.values);
+    expect(p.evenAlignment).toBe('axial');
+    expect(p.profileKeyframes.map(kf => kf.length)).toEqual([92.7, 23.2]);
+    expect(state.extra).toEqual({ lockedProfileRatios: { length: [100, 25] } });
+    expect(fanFits(p)).toBe(true);
+  });
+
   it('rejects an impossible locked fan without changing the session or its saved values', () => {
-    const { state, edit, save } = lockedFlower(100, 25);
+    const { state, edit, save } = lockedFlower(110, 1);
     const before = structuredClone(state);
     save.mockClear();
     expect(() => edit('evenAlignment', 'axial')).toThrow(/Unlock petal length/);

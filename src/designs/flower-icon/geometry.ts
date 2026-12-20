@@ -48,7 +48,7 @@ export interface ProfileChannelDef {
 export const petalBase: Point2D = [0, 0];
 export const canvasHalf = 60;
 export const uprightAngle = Math.PI / 2;
-export const petalLengthRange = { min: 25, max: 118, step: 0.1 };
+export const petalLengthRange = { min: 1, max: 118, step: 0.1 };
 export const handleAngleRange = { min: 0, max: 90, step: 1 };
 export const handleLengthRange = { min: 0, max: 100, step: 1 };
 export const maxProfileKeyframes = 6;
