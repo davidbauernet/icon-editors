@@ -38,8 +38,10 @@ export const PreviewStage = component$<PreviewStageProps>(
     const panX = useSignal(0);
     const panY = useSignal(0);
     const svgRef = useSignal<SVGSVGElement>();
-    const dragging = useSignal(false);
-    const lastPointer = useSignal<{ x: number; y: number } | null>(null);
+    const lastPointer = useSignal<{ id: number; x: number; y: number } | null>(null);
+    const endPan = $((event: PointerEvent) => {
+      if (lastPointer.value?.id === event.pointerId) lastPointer.value = null;
+    });
 
     const clampPan = $((nx: number, ny: number, z: number) => {
       const half = BASE_HALF / (z / 100);
@@ -141,24 +143,22 @@ export const PreviewStage = component$<PreviewStageProps>(
             data-pannable={isPannable ? 'true' : undefined}
             tabindex={isPannable ? 0 : undefined}
             onPointerDown$={(event, el) => {
-              if (!isPannable) return;
-              dragging.value = true;
-              lastPointer.value = { x: event.clientX, y: event.clientY };
+              if (!isPannable || event.button !== 0 || lastPointer.value) return;
+              lastPointer.value = { id: event.pointerId, x: event.clientX, y: event.clientY };
               el.setPointerCapture(event.pointerId);
             }}
             onPointerMove$={(event, el) => {
-              if (!dragging.value || !lastPointer.value) return;
+              if (!isPannable || lastPointer.value?.id !== event.pointerId) return;
               const rect = el.getBoundingClientRect();
               const scale = (viewHalf * 2) / Math.max(1, Math.min(rect.width, rect.height));
               const dx = (event.clientX - lastPointer.value.x) * scale;
               const dy = (event.clientY - lastPointer.value.y) * scale;
-              lastPointer.value = { x: event.clientX, y: event.clientY };
+              lastPointer.value = { id: event.pointerId, x: event.clientX, y: event.clientY };
               clampPan(panX.value - dx, panY.value - dy, zoom.value);
             }}
-            onPointerUp$={() => {
-              dragging.value = false;
-              lastPointer.value = null;
-            }}
+            onPointerUp$={endPan}
+            onPointerCancel$={endPan}
+            onLostPointerCapture$={endPan}
             onKeyDown$={(event) => {
               if (!isPannable) return;
               const step = 6 / (zoom.value / 100);
