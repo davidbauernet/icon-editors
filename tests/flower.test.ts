@@ -4,9 +4,9 @@ import { editedDistribution, snapDragBearing } from '~/designs/flower-icon/contr
 import { dragProfile, syncLocks, timelinePosition } from '~/designs/flower-icon/controls/profile';
 import { orbit, samplePetalRing } from '~/designs/flower-icon/controls/sweep';
 import { dragPercent, editTransition } from '~/designs/flower-icon/controls/transition';
-import { currentPetalBearings } from '~/designs/flower-icon/geometry';
+import { currentPetalBearings, placedPetals, svgPoint, type FlowerIconParams } from '~/designs/flower-icon/geometry';
 import { getDefaults, restoreSavedSettings, validateSettings } from '~/lib/io';
-import { buildExportSvg } from '~/lib/svg';
+import { buildExportSvg, buildPreview } from '~/lib/svg';
 
 const defaults = getDefaults(flower);
 const [top, base] = defaults.profileKeyframes;
@@ -58,6 +58,43 @@ describe('Flower settings', () => {
       expect(() => validateSettings(flower, { ...defaults, profileTransition: { points } }))
         .toThrow(/transition/i);
     }
+  });
+});
+
+describe('Flower outer edge', () => {
+  function expectVisibleTips(settings: FlowerIconParams, contourCount: number) {
+    const p = validateSettings(flower, settings);
+    const { artworkMarkup, exportSvg } = buildPreview(flower, p);
+    const paths = (markup: string) => markup.match(/<path [^>]+>/g) ?? [];
+    expect(paths(artworkMarkup)).toHaveLength(contourCount);
+    expect(paths(exportSvg)).toEqual(paths(artworkMarkup));
+    for (const [[, , , tip]] of placedPetals(p)) {
+      expect(artworkMarkup).toContain(` ${svgPoint(tip)} `);
+    }
+  }
+
+  it('traces all seven exposed tips with zero base angles on the first and last profiles', () => {
+    expectVisibleTips({
+      ...defaults, appearance: 'outerEdge', lineWeight: 2.5, cornerJoin: 'bevel', numPetals: 7,
+      angleDistribution: { count: 7, bearings: [33.46, 60.934, 84] },
+      profileKeyframes: [
+        { t: 0, length: 51.5, tipAngle: 83, tipHandleLength: 54, baseAngle: 0, baseHandleLength: 72 },
+        { t: 0.55, length: 49.4, tipAngle: 58, tipHandleLength: 39, baseAngle: 23, baseHandleLength: 34 },
+        { t: 1, length: 47, tipAngle: 54, tipHandleLength: 80, baseAngle: 0, baseHandleLength: 44 },
+      ],
+      profileTransition: { points: [[0.398, 10], [0.725, 80]] },
+    }, 1);
+  });
+
+  it.each([
+    { change: { baseAngle: 0 }, contours: 5 },
+    { change: { baseHandleLength: 0 }, contours: 1 },
+    { change: { tipAngle: 0 }, contours: 1 },
+  ])('keeps both mirrored sides with $change', ({ change, contours }) => {
+    expectVisibleTips({
+      ...defaults, appearance: 'outerEdge',
+      profileKeyframes: defaults.profileKeyframes.map(kf => ({ ...kf, ...change })),
+    }, contours);
   });
 });
 

@@ -1025,8 +1025,12 @@ export function outlinePetalPaths(petals: PetalCurves[]): string[] {
   const interiors = petals.map(petalInterior);
   const curves: TrackedCurve[] = petals.flatMap(([first, second], index) => {
     const axis = difference(first[3], first[0]);
+    // Both handles lie on the same side of the axis, but either can sit
+    // directly on it. Use their combined signed offset to orient mirrored petals.
+    const side = cross(axis, difference(first[1], first[0])) +
+      cross(axis, difference(first[2], first[0]));
     const controls: CubicCurve[] =
-      cross(axis, difference(first[1], first[0])) > 0
+      side > 0
         ? [
             [...second].reverse() as CubicCurve,
             [...first].reverse() as CubicCurve,
