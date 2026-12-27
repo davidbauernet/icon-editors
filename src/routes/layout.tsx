@@ -2,16 +2,19 @@ import {
   $,
   component$,
   Slot,
+  useContextProvider,
   useSignal,
   useVisibleTask$,
 } from '@qwik.dev/core';
 import { Link, useLocation } from '@qwik.dev/router';
+import { pendingSvgImport, type SvgImport } from '~/components/shell/svgDrop';
 import { getDesign } from '~/designs';
 import { safeGetItem, safeSetItem, THEME_STORAGE_KEY } from '~/lib/storage';
 
 export default component$(() => {
   const loc = useLocation();
   const theme = useSignal<'light' | 'dark'>('light');
+  useContextProvider(pendingSvgImport, useSignal<SvgImport>());
 
   useVisibleTask$(({ cleanup }) => {
     const syncTheme = () => {

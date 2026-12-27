@@ -152,6 +152,17 @@ input[type="checkbox"] {
   font-size: 14px;
 }
 
+.gallery-header [role="alert"] {
+  margin-top: 8px;
+  color: var(--error);
+}
+
+html[data-svg-drag] .gallery-grid,
+.settings-dialog[data-svg-drag] textarea {
+  outline: 2px dashed var(--accent);
+  outline-offset: 5px;
+}
+
 .gallery-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));

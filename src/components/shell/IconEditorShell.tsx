@@ -3,6 +3,7 @@ import {
   component$,
   noSerialize,
   useComputed$,
+  useContext,
   useSignal,
   useStore,
   useVisibleTask$,
@@ -35,6 +36,7 @@ import { ParameterPanel } from './ParameterPanel';
 import { PreviewStage } from './PreviewStage';
 import { SnapshotStrip, type RenderedSnapshot } from './SnapshotStrip';
 import { createSnapBypass, type SnapBypassSignal } from './snapBypass';
+import { pendingSvgImport } from './svgDrop';
 import './shell.css';
 
 export interface IconEditorShellProps {
@@ -75,6 +77,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
   });
 
   const snapBypass: SnapBypassSignal = useSignal();
+  const pending = useContext(pendingSvgImport);
 
   useVisibleTask$(({ cleanup }) => {
     const controller = createSnapBypass(window);
@@ -89,6 +92,12 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
     if (!activeDesign) return;
 
     Object.assign(state, createSession(activeDesign, loadDesignValues(id)));
+    // Import after restoring the last edit so Undo can recover it.
+    const imported = pending.value;
+    pending.value = undefined;
+    if (imported?.designId === id) {
+      applyAction(state, activeDesign, { type: 'replace', values: imported.values });
+    }
     const rawSnaps = loadRawSnapshots(id);
     const validSnaps: SnapshotEntry[] = [];
     for (const entry of rawSnaps) {

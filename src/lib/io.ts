@@ -143,22 +143,20 @@ function normalizeSvgMarkup(markup: string): string {
     .trim();
 }
 
-export function parseSvgSettings(design: IconDesign, code: string): ParamRecord {
+export function parseSvgExport(designs: readonly IconDesign[], code: string) {
   const trimmed = code.trim();
-  const metadataId = `${design.id}-parameters`;
-
-  // Match <metadata id="...">...</metadata>
-  const metaRegex = new RegExp(
-    `<metadata\\b[^>]*\\bid=["']${metadataId}["'][^>]*>([\\s\\S]*?)<\\/metadata>`,
-    'i'
-  );
+  const metaRegex = /<metadata\b[^>]*\sid=["']([^"']+)-parameters["'][^>]*>([\s\S]*?)<\/metadata>/i;
   const match = trimmed.match(metaRegex);
+  const designId = match?.[1].toLowerCase();
+  const design = designs.find((item) => item.id.toLowerCase() === designId);
 
-  if (!match) {
-    throw new Error(`This SVG does not contain ${design.title} parameters.`);
+  if (!match || !design) {
+    throw new Error(designs.length === 1
+      ? `This SVG does not contain ${designs[0].title} parameters.`
+      : 'This SVG does not contain parameters for a supported icon editor.');
   }
 
-  const rawJson = match[1]
+  const rawJson = match[2]
     .replaceAll('&lt;', '<')
     .replaceAll('&gt;', '>')
     .replaceAll('&amp;', '&')
@@ -166,7 +164,7 @@ export function parseSvgSettings(design: IconDesign, code: string): ParamRecord 
 
   const next = parseJsonSettings(design, rawJson);
 
-  // Strip the metadata element from the pasted SVG and verify it matches regenerated artwork
+  // Check the artwork before using the parameters, even for a renamed file.
   const strippedInput = trimmed.replace(metaRegex, '');
   const expectedArtwork = serializeSvgNode(buildArtworkNode(design, next));
   if (normalizeSvgMarkup(strippedInput) !== normalizeSvgMarkup(expectedArtwork)) {
@@ -175,7 +173,11 @@ export function parseSvgSettings(design: IconDesign, code: string): ParamRecord 
     );
   }
 
-  return next;
+  return { designId: design.id, values: next };
+}
+
+export function parseSvgSettings(design: IconDesign, code: string): ParamRecord {
+  return parseSvgExport([design], code).values;
 }
 
 export function importSettingsFromText(

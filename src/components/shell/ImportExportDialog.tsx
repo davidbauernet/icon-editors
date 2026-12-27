@@ -5,6 +5,9 @@ import {
   useVisibleTask$,
   type QRL,
 } from '@qwik.dev/core';
+import { getDesign } from '~/designs';
+import { parseSvgSettings } from '~/lib/io';
+import { listenForSvgDrop } from './svgDrop';
 
 export interface ImportExportDialogProps {
   open: boolean;
@@ -22,7 +25,7 @@ export const ImportExportDialog = component$<ImportExportDialogProps>(
     const status = useSignal('');
     const isError = useSignal(false);
 
-    useVisibleTask$(({ track }) => {
+    useVisibleTask$(({ track, cleanup }) => {
       const isOpen = track(() => open);
       const nextInitial = track(() => initialText);
       const dialog = dialogRef.value;
@@ -33,6 +36,15 @@ export const ImportExportDialog = component$<ImportExportDialogProps>(
         status.value = '';
         isError.value = false;
         if (!dialog.open) dialog.showModal();
+        cleanup(listenForSvgDrop(dialog, (code) => {
+          const values = parseSvgSettings(getDesign(designId)!, code);
+          text.value = JSON.stringify(values, null, 2);
+          status.value = 'Parameters loaded. Press Apply to update the icon.';
+          isError.value = false;
+        }, (message) => {
+          status.value = message;
+          isError.value = true;
+        }));
       } else if (dialog.open) {
         dialog.close();
       }
@@ -93,8 +105,8 @@ export const ImportExportDialog = component$<ImportExportDialogProps>(
           </button>
         </div>
         <p class="description" style={{ marginBottom: '8px' }}>
-          Copy or download {designTitle} parameters as JSON, or paste JSON or an
-          exported SVG below to restore settings.
+          Copy or download {designTitle} parameters as JSON. Paste JSON or SVG
+          below, or drop an exported SVG here. Press Apply to update the icon.
         </p>
         <textarea
           aria-label="Settings JSON or exported SVG"
