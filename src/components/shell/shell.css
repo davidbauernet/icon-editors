@@ -251,6 +251,11 @@
   stroke-dasharray: 1.5 1.15;
 }
 
+.construction-measurement {
+  stroke: light-dark(#8c3f17, #f1a66e);
+  stroke-dasharray: none;
+}
+
 .preview-highlight {
   opacity: 0.5;
 }

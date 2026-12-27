@@ -127,7 +127,7 @@ function geometry(p: AccountIconParams) {
   return {
     head: { cx: 0, cy: headY, r: headRadius },
     torso,
-    join,
+    shoulder,
     headBottom,
     torsoTop,
     corner: { x: side, y: bottom, sideY: cornerSide, baseX: cornerBase },
@@ -140,6 +140,21 @@ function geometry(p: AccountIconParams) {
         ).join(' '),
     bottomLine: `M ${cornerBase} ${bottom} H ${-cornerBase}`,
   };
+}
+
+function curveEndpoint(cx: number, cy: number, label: string) {
+  return svgNode('circle', { cx, cy, r: 1, class: 'curve-endpoint' }, svgNode('title', {}, label));
+}
+
+function curveControlPoint(x: number, y: number, label: string) {
+  return svgNode('rect', {
+    x: -0.9,
+    y: -0.9,
+    width: 1.8,
+    height: 1.8,
+    transform: `translate(${x} ${y}) rotate(45)`,
+    class: 'curve-control-point',
+  }, svgNode('title', {}, label));
 }
 
 export const accountIconDesign: IconDesign<AccountIconParams> = {
@@ -356,17 +371,39 @@ export const accountIconDesign: IconDesign<AccountIconParams> = {
     }
   },
   drawGuides(layer, p) {
-    const { head, torso, join, headBottom, torsoTop, corner } = geometry(p);
+    const { head, torso, shoulder, headBottom, torsoTop, corner } = geometry(p);
+    const headEdge = roundNumber(head.r + p.lineWeight / 2);
+    const headTickTop = roundNumber(head.cy - 2);
+    const headTickBottom = roundNumber(head.cy + 2);
+    const headTicks = [-headEdge, 0, headEdge]
+      .map((x) => `M ${x} ${headTickTop} V ${headTickBottom}`)
+      .join(' ');
     layer.append(
       svgNode('path', { d: torso, class: 'construction' }),
       svgNode('circle', { ...head, class: 'construction' }),
       svgNode('path', {
-        d: `M ${-join.x} ${join.y} H ${join.x} M 0 ${headBottom} V ${torsoTop}`,
-        class: 'construction',
-      })
+        d: `M ${-headEdge} ${head.cy} H ${headEdge} ${headTicks}`,
+        class: 'construction construction-measurement',
+      }, svgNode('title', {}, 'Head diameter')),
+      svgNode('path', {
+        d: `M -3 ${headBottom} H 3 M 0 ${headBottom} V ${torsoTop} M -3 ${torsoTop} H 3`,
+        class: 'construction construction-measurement',
+      }, svgNode('title', {}, 'Neck height'))
     );
     const curveGuides = svgNode('g', { class: 'curve-point-guides' });
+    const [[startX, startY], [firstX, firstY], [secondX, secondY], [endX, endY]] = shoulder;
     for (const sign of [-1, 1]) {
+      curveGuides.append(
+        svgNode('path', {
+          d: `M ${sign * startX} ${startY} L ${sign * firstX} ${firstY} ` +
+            `M ${sign * endX} ${endY} L ${sign * secondX} ${secondY}`,
+          class: 'construction bezier-handles',
+        }),
+        curveEndpoint(sign * startX, startY, 'Shoulder curve start'),
+        curveEndpoint(sign * endX, endY, 'Shoulder curve end'),
+        curveControlPoint(sign * firstX, firstY, 'Shoulder control point'),
+        curveControlPoint(sign * secondX, secondY, 'Shoulder control point')
+      );
       const { x, y, sideY, baseX } = corner;
       const controlX = sign * x;
       if (p.curveOffset > 0) {
@@ -374,37 +411,14 @@ export const accountIconDesign: IconDesign<AccountIconParams> = {
           svgNode('path', {
             d: `M ${controlX} ${sideY} V ${y} H ${sign * baseX}`,
             class: 'construction',
-          })
+          }),
+          curveEndpoint(controlX, sideY, 'Side endpoint'),
+          curveEndpoint(sign * baseX, y, 'Base endpoint')
         );
-        for (const [cx, cy, label] of [
-          [controlX, sideY, 'Side endpoint'] as const,
-          [sign * baseX, y, 'Base endpoint'] as const,
-        ]) {
-          const point = svgNode('circle', {
-            cx,
-            cy,
-            r: 1,
-            class: 'curve-endpoint',
-          });
-          const title = svgNode('title');
-          title.textContent = label;
-          point.append(title);
-          curveGuides.append(point);
-        }
       }
-      const control = svgNode('rect', {
-        x: -0.9,
-        y: -0.9,
-        width: 1.8,
-        height: 1.8,
-        transform: `translate(${controlX} ${y}) rotate(45)`,
-        class: 'curve-control-point',
-      });
-      const title = svgNode('title');
-      title.textContent =
-        p.curveOffset > 0 ? 'Bézier control point' : 'Square corner';
-      control.append(title);
-      curveGuides.append(control);
+      curveGuides.append(curveControlPoint(
+        controlX, y, p.curveOffset > 0 ? 'Bézier control point' : 'Square corner'
+      ));
     }
     layer.append(curveGuides);
   },
