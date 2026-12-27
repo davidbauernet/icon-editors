@@ -1,4 +1,4 @@
-import { roundNumber, svgNode } from '~/lib/svg';
+import { artworkPaint, roundNumber, svgNode } from '~/lib/svg';
 import type { IconDesign, LimitsMap } from '~/lib/types';
 
 export type RoundedShapeParams = {
@@ -112,15 +112,16 @@ export const roundedShapeTemplate: IconDesign<RoundedShapeParams> = {
   draw(svg, p) {
     const w = roundNumber(p.width - p.lineWeight);
     const h = roundNumber(p.height - p.lineWeight);
-    svg.append(
+    const { layer, color } = artworkPaint(svg, p.color);
+    layer.append(
       svgNode('rect', {
         x: roundNumber(-w / 2),
         y: roundNumber(-h / 2),
         width: w,
         height: h,
         rx: p.cornerRadius,
-        fill: p.appearance === 'filled' ? p.color : 'none',
-        stroke: p.color,
+        fill: p.appearance === 'filled' ? color : 'none',
+        stroke: color,
         'stroke-width': p.lineWeight,
       })
     );

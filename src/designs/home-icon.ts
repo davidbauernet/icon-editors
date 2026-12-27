@@ -1,4 +1,4 @@
-import { roundNumber, svgNode } from '~/lib/svg';
+import { artworkPaint, roundNumber, svgNode } from '~/lib/svg';
 import type { IconDesign, LimitsMap, NumberParameter } from '~/lib/types';
 import { cornerJoinOptions, defaultIconColor, defaultLineWeight, styleOptions } from './appearance';
 
@@ -754,10 +754,11 @@ export const homeIconDesign: IconDesign<HomeIconParams> = {
   },
   draw(svg, p) {
     const { outline } = homeGeometry(p);
-    svg.append(svgNode('path', {
+    const { layer, color } = artworkPaint(svg, p.color);
+    layer.append(svgNode('path', {
       d: outline,
-      fill: p.appearance === 'filled' ? p.color : 'none',
-      stroke: p.color,
+      fill: p.appearance === 'filled' ? color : 'none',
+      stroke: color,
       'stroke-width': p.lineWeight,
       'stroke-linejoin': p.joinType,
     }));

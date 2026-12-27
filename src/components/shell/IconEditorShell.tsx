@@ -25,6 +25,7 @@ import {
   saveSnapshots,
 } from '~/lib/storage';
 import {
+  buildArtworkInnerMarkup,
   buildPreview,
   buildThumbnailSvg,
   serializeChildren,
@@ -32,6 +33,7 @@ import {
 } from '~/lib/svg';
 import type { ParamRecord, SnapshotEntry } from '~/lib/types';
 import { ImportExportDialog } from './ImportExportDialog';
+import type { ColorPreview } from './ColorPicker';
 import { ParameterPanel } from './ParameterPanel';
 import { PreviewStage } from './PreviewStage';
 import { SnapshotStrip, type RenderedSnapshot } from './SnapshotStrip';
@@ -77,6 +79,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
   });
 
   const snapBypass: SnapBypassSignal = useSignal();
+  const colorPreview = useSignal<ColorPreview>();
   const pending = useContext(pendingSvgImport);
 
   useVisibleTask$(({ cleanup }) => {
@@ -166,7 +169,8 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
   // Keyboard shortcuts for undo/redo
   useVisibleTask$(({ cleanup }) => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (state.dialogOpen || !(event.ctrlKey || event.metaKey)) return;
+      const colorInput = event.target instanceof HTMLInputElement && event.target.closest('[data-color-picker]');
+      if (state.dialogOpen || colorPreview.value || colorInput || !(event.ctrlKey || event.metaKey)) return;
       if (event.key.toLowerCase() === 'z' && !event.shiftKey) {
         event.preventDefault();
         handleUndo();
@@ -215,6 +219,11 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
   // Track artwork and pinned values separately. Hover, status and dialog
   // changes do not invalidate either calculation.
   const preview = useComputed$(() => buildPreview(getDesign(designId)!, state.values));
+  const stageArtwork = useComputed$(() => {
+    const draft = colorPreview.value;
+    if (!draft || draft.value === state.values[draft.key]) return preview.value.artworkMarkup;
+    return buildArtworkInnerMarkup(getDesign(designId)!, { ...state.values, [draft.key]: draft.value });
+  });
   const thumbnails = useComputed$(() => {
     const activeDesign = getDesign(designId)!;
     return state.snapshots.map((snap) => ({
@@ -264,7 +273,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
   });
 
   const limits = design.limits ? design.limits(state.values, state.extra) : {};
-  const { artworkMarkup, guidesMarkup, exportSvg } = preview.value;
+  const { guidesMarkup, exportSvg } = preview.value;
   const activeParameter = state.activeHelp
     ? getAllParameters(design).find((param) => param.key === state.activeHelp)
     : undefined;
@@ -276,7 +285,8 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
       activeDesign.drawHighlight?.(layer, state.values, state.highlightTarget);
     }
     const key = state.activeHelp;
-    if (!layer.children.length && key && getAllParameters(activeDesign).some(p => p.key === key)) {
+    if (!layer.children.length && key && colorPreview.value?.key !== key &&
+        getAllParameters(activeDesign).some(p => p.key === key)) {
       activeDesign.drawParameterHighlight?.(layer, state.values, key);
     }
     return serializeChildren(layer);
@@ -319,10 +329,10 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
         <PreviewStage
           designId={designId}
           designTitle={design.title}
-          artworkMarkup={artworkMarkup}
+          artworkMarkup={stageArtwork.value}
           highlightMarkup={highlight.value}
           guidesMarkup={guidesMarkup}
-          shortcutsDisabled={state.dialogOpen}
+          shortcutsDisabled={state.dialogOpen || Boolean(colorPreview.value)}
           onHoverHelp$={handleHoverHelp}
         />
         <SnapshotStrip
@@ -377,6 +387,7 @@ export const IconEditorShell = component$<IconEditorShellProps>(({ designId }) =
             values={state.values}
             extraState={state.extra}
             limits={limits}
+            colorPreview={colorPreview}
             highlightTarget={state.highlightTarget}
             onChangeParam$={handleChangeParam}
             onHighlight$={(target) => {

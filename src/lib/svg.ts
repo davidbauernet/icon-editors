@@ -1,4 +1,5 @@
 import type { IconDesign, ParamRecord, SvgNodeBuilder } from './types';
+import { decodeColor } from './color';
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 export const ICON_SIZE = 120;
@@ -56,6 +57,15 @@ export function svgNode(
     },
   };
   return node;
+}
+
+/** Composite the entire icon before applying opacity so overlapping paths fade evenly. */
+export function artworkPaint(svg: SvgNodeBuilder, color: string) {
+  const { hex, alpha } = decodeColor(color);
+  if (alpha === 1) return { layer: svg, color: hex };
+  const layer = svgNode('g', { opacity: roundNumber(alpha) });
+  svg.append(layer);
+  return { layer, color: hex };
 }
 
 export function serializeSvgNode(node: SvgNodeBuilder, indent = ''): string {

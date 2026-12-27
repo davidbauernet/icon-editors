@@ -1,4 +1,4 @@
-import { svgNode } from '~/lib/svg';
+import { artworkPaint, svgNode } from '~/lib/svg';
 import type { IconDesign, LimitsMap, SectionExtraInfo } from '~/lib/types';
 import { cornerJoinOptions, defaultIconColor, defaultLineWeight, styleOptions } from './appearance';
 
@@ -629,15 +629,16 @@ export const bagIconDesign: IconDesign<BagIconParams> = {
   },
   draw(svg, p) {
     const { handle, body } = geometry(p);
-    const bodyFill = p.appearance === 'outlined' ? 'none' : p.color;
+    const { layer, color } = artworkPaint(svg, p.color);
+    const bodyFill = p.appearance === 'outlined' ? 'none' : color;
     if (handle) {
-      svg.append(svgNode('path', { fill: p.color, d: handle }));
+      layer.append(svgNode('path', { fill: color, d: handle }));
     }
-    svg.append(
+    layer.append(
       svgNode('path', {
         d: body,
         fill: bodyFill,
-        stroke: p.color,
+        stroke: color,
         'stroke-width': p.lineWeight,
         ...bodyJoins(p),
       })

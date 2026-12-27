@@ -6,6 +6,7 @@ import {
   type NoSerialize,
   type QRL,
 } from '@qwik.dev/core';
+import { decodeColor } from '~/lib/color';
 import {
   bearingAtProgress,
   petalTransitionLayout,
@@ -200,10 +201,7 @@ export const SuperPetalViewer = component$<SuperPetalViewerProps>(
         );
 
         const isFilled = p.appearance === 'filled';
-        const hex = p.color.replace('#', '');
-        const baseR = parseInt(hex.slice(0, 2), 16) || 66;
-        const baseG = parseInt(hex.slice(2, 4), 16) || 65;
-        const baseB = parseInt(hex.slice(4, 6), 16) || 61;
+        const { rgb: [baseR, baseG, baseB] } = decodeColor(p.color);
 
         interface Face {
           pts: Array<{ sx: number; sy: number }>;

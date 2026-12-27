@@ -1,5 +1,5 @@
 import { isOnStep, validateSettings } from '~/lib/io';
-import { roundNumber, svgNode } from '~/lib/svg';
+import { artworkPaint, roundNumber, svgNode } from '~/lib/svg';
 import type { IconDesign } from '~/lib/types';
 import { cornerJoinOptions, defaultIconColor, defaultLineWeight, styleOptions } from '../appearance';
 import {
@@ -397,11 +397,12 @@ export const flowerIconDesign: IconDesign<FlowerIconParams, FlowerExtraState> = 
     }
   },
   draw(svg, p) {
-    const fan = svgNode('g', petalPaint(p));
+    const { layer, color } = artworkPaint(svg, p.color);
+    const fan = svgNode('g', petalPaint({ ...p, color }));
     for (const d of artworkPaths(p)) {
       fan.append(svgNode('path', { d }));
     }
-    svg.append(fan);
+    layer.append(fan);
   },
   drawParameterHighlight(layer, p, key) {
     const petals = placedPetals(p);

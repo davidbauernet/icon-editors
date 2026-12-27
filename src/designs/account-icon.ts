@@ -1,4 +1,4 @@
-import { ICON_HALF, ICON_SIZE, roundNumber, svgNode } from '~/lib/svg';
+import { artworkPaint, ICON_HALF, ICON_SIZE, roundNumber, svgNode } from '~/lib/svg';
 import type { IconDesign, LimitsMap } from '~/lib/types';
 import { defaultIconColor, defaultLineWeight, styleOptions } from './appearance';
 
@@ -309,12 +309,13 @@ export const accountIconDesign: IconDesign<AccountIconParams> = {
   },
   draw(svg, p) {
     const { head, torso } = geometry(p);
+    const { layer, color } = artworkPaint(svg, p.color);
     const paint = {
-      fill: p.appearance === 'filled' ? p.color : 'none',
-      stroke: p.color,
+      fill: p.appearance === 'filled' ? color : 'none',
+      stroke: color,
       'stroke-width': p.lineWeight,
     };
-    svg.append(
+    layer.append(
       svgNode('path', { d: torso, 'stroke-linejoin': 'miter', ...paint }),
       svgNode('circle', { ...head, ...paint })
     );

@@ -6,6 +6,7 @@ import type {
   ParamRecord,
 } from './types';
 import { buildArtworkNode, roundNumber, serializeSvgNode } from './svg';
+import { normalizeColor } from './color';
 
 export function getAllParameters(design: IconDesign): ParameterDef[] {
   return design.sections.flatMap((section) => section.parameters);
@@ -86,10 +87,9 @@ export function validateSettings<T extends ParamRecord>(
       }
       next[param.key] = value;
     } else if (param.type === 'color') {
-      if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) {
-        throw new Error(`${param.label} must be a 6-digit hex color.`);
-      }
-      next[param.key] = value.toLowerCase();
+      const color = normalizeColor(value);
+      if (!color) throw new Error(`${param.label} must be a 6- or 8-digit hex color.`);
+      next[param.key] = color;
     } else if (param.type === 'checkbox') {
       if (typeof value !== 'boolean') {
         throw new Error(`${param.label} must be true or false.`);

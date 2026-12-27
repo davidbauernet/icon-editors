@@ -5,6 +5,7 @@ Start with the shared controls and add a custom widget when seeing the geometry 
 ## Choose and arrange controls
 
 - **Put Appearance first.** Keep Icon color alongside the style options, and use the shared theme-style pill radios for a short set of mutually exclusive choices. Group the remaining controls by what they change.
+- **Use the shared color picker.** Declare a `color` parameter with a six-digit hex default. The picker stores translucent colors as eight-digit hex. For icon-wide opacity, draw the icon into the layer returned by `artworkPaint` and use its decoded solid color for fills and strokes.
 - **Pair sliders with number fields.** Use the shared `number` control for scalar values. Give the slider and field the same value, bounds, and step. Put the unit beside the field and include it in the accessible name or description where needed. Let users finish typing partial values, then consistently round, clamp, or restore the last valid value on commit. Show fixed or derived values as readouts when they are useful.
 - **Explain dependencies where the user encounters them.** Keep a control in place when it is temporarily unavailable and explain how it becomes available, including for touch and keyboard users. Use short, visible hints for information needed to complete an edit. The footer can supply supplementary ranges and shortcuts.
 

@@ -1,7 +1,8 @@
-import { component$, type QRL } from '@qwik.dev/core';
+import { component$, type QRL, type Signal } from '@qwik.dev/core';
 import { getDesign } from '~/designs';
 import { widgets, type WidgetProps } from '~/designs/widgets';
 import { rangeGestureHandlers, rangeTag } from './rangeGesture';
+import { ColorPicker, type ColorPreview } from './ColorPicker';
 import { computeBounds } from '~/lib/io';
 import type {
   LimitsMap,
@@ -13,6 +14,7 @@ import type {
 export interface ParameterPanelProps extends Omit<WidgetProps, 'paramKey'> {
   designId: string;
   limits: LimitsMap;
+  colorPreview: Signal<ColorPreview | undefined>;
   onHoverHelp$: QRL<(key: string, active?: boolean) => void>;
 }
 
@@ -32,6 +34,7 @@ export const ParameterPanel = component$<ParameterPanelProps>(
     values,
     extraState,
     limits,
+    colorPreview,
     highlightTarget,
     onChangeParam$,
     onHighlight$,
@@ -200,21 +203,25 @@ export const ParameterPanel = component$<ParameterPanelProps>(
 
       if (param.type === 'color') {
         return (
-          <label
+          <div
             key={paramKey}
             class="color-control option-group"
             onMouseEnter$={() => onHoverHelp$(paramKey)}
             onMouseLeave$={() => onHoverHelp$(paramKey, false)}
             onFocusIn$={() => onHoverHelp$(paramKey)}
-            onFocusOut$={() => onHoverHelp$(paramKey, false)}
+            onFocusOut$={(event, el) => {
+              if (!el.contains(event.relatedTarget as Node | null)) onHoverHelp$(paramKey, false);
+            }}
           >
             <span>{param.label}</span>
-            <input
-              type="color"
+            <ColorPicker
+              paramKey={paramKey}
+              label={param.label}
               value={String(values[paramKey])}
-              onInput$={(_, el) => onChangeParam$(paramKey, el.value, paramKey)}
+              preview={colorPreview}
+              onChange$={(value, tag) => onChangeParam$(paramKey, value, tag)}
             />
-          </label>
+          </div>
         );
       }
 
